@@ -1,0 +1,339 @@
+{
+ "package": "com.lottemart.lmscp",
+ "screen": "list",
+ "note": "실제 화면 구조를 바탕으로 이름·주소·번호·날짜·상품명을 가짜 값으로 바꾼 시험용 화면입니다. 금액 구조는 원래 영수증과 같습니다.",
+ "root": {
+  "cls": "FrameLayout",
+  "children": [
+   {
+    "cls": "LinearLayout",
+    "children": [
+     {
+      "cls": "FrameLayout",
+      "children": [
+       {
+        "cls": "LinearLayout",
+        "id": "com.lottemart.lmscp:id/action_bar_root",
+        "children": [
+         {
+          "cls": "FrameLayout",
+          "id": "android:id/content",
+          "children": [
+           {
+            "cls": "RelativeLayout",
+            "id": "com.lottemart.lmscp:id/main_layout",
+            "children": [
+             {
+              "cls": "WebView",
+              "children": [
+               {
+                "cls": "WebView",
+                "scrollable": true,
+                "children": [
+                 {
+                  "cls": "View",
+                  "id": "root",
+                  "children": [
+                   {
+                    "cls": "View",
+                    "id": "background",
+                    "children": [
+                     {
+                      "cls": "View",
+                      "children": [
+                       {
+                        "cls": "View",
+                        "children": [
+                         {
+                          "cls": "Button",
+                          "desc": "뒤로가기",
+                          "clickable": true
+                         },
+                         {
+                          "cls": "Button",
+                          "desc": "홈",
+                          "clickable": true
+                         }
+                        ]
+                       },
+                       {
+                        "cls": "TextView",
+                        "text": "스마트영수증"
+                       },
+                       {
+                        "cls": "Button",
+                        "desc": "전체메뉴",
+                        "clickable": true
+                       }
+                      ]
+                     },
+                     {
+                      "cls": "View",
+                      "children": [
+                       {
+                        "cls": "View",
+                        "children": [
+                         {
+                          "cls": "View",
+                          "children": [
+                           {
+                            "cls": "TextView",
+                            "text": "스마트영수증만 받기"
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "CheckBox",
+                              "id": "9",
+                              "clickable": true
+                             }
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       },
+                       {
+                        "cls": "View",
+                        "children": [
+                         {
+                          "cls": "View",
+                          "children": [
+                           {
+                            "cls": "View",
+                            "text": "개인정보 (CI) 수집 및 이용 동의 보기",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "개인정보 (CI) 수집 및 이용 동의"
+                             },
+                             {
+                              "cls": "Button",
+                              "text": "보기",
+                              "clickable": true
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "CheckBox",
+                              "id": "5",
+                              "clickable": true
+                             }
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "cls": "TextView",
+                          "text": "탄소중립실천포인트 연동하러가기 >"
+                         }
+                        ]
+                       },
+                       {
+                        "cls": "View",
+                        "children": [
+                         {
+                          "cls": "View",
+                          "children": [
+                           {
+                            "cls": "Image",
+                            "desc": "이전달"
+                           }
+                          ]
+                         },
+                         {
+                          "cls": "View",
+                          "children": [
+                           {
+                            "cls": "TextView",
+                            "text": "1월 구매내역"
+                           },
+                           {
+                            "cls": "View",
+                            "text": "1월 구매내역",
+                            "id": "receiptMonthSelect",
+                            "clickable": true
+                           }
+                          ]
+                         },
+                         {
+                          "cls": "View",
+                          "children": [
+                           {
+                            "cls": "Image",
+                            "desc": "다음달"
+                           }
+                          ]
+                         }
+                        ]
+                       },
+                       {
+                        "cls": "View",
+                        "children": [
+                         {
+                          "cls": "TextView",
+                          "text": "구매건수"
+                         },
+                         {
+                          "cls": "TextView",
+                          "text": "총 2건"
+                         },
+                         {
+                          "cls": "TextView",
+                          "text": "구매합계"
+                         },
+                         {
+                          "cls": "TextView",
+                          "text": "183,600원"
+                         },
+                         {
+                          "cls": "ListView",
+                          "children": [
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "View",
+                              "children": [
+                               {
+                                "cls": "TextView",
+                                "text": "롯데마트 테스트점"
+                               },
+                               {
+                                "cls": "TextView",
+                                "text": "결제"
+                               }
+                              ]
+                             },
+                             {
+                              "cls": "TextView",
+                              "text": "71,290원"
+                             },
+                             {
+                              "cls": "TextView",
+                              "text": "2026.01.10(토) 18:30:12"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "View",
+                              "children": [
+                               {
+                                "cls": "TextView",
+                                "text": "롯데마트 테스트점"
+                               },
+                               {
+                                "cls": "TextView",
+                                "text": "결제"
+                               }
+                              ]
+                             },
+                             {
+                              "cls": "TextView",
+                              "text": "112,310원"
+                             },
+                             {
+                              "cls": "TextView",
+                              "text": "2026.01.02(금) 19:10:47"
+                             }
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       },
+                       {
+                        "cls": "Button",
+                        "text": "유의사항 >",
+                        "clickable": true
+                       }
+                      ]
+                     },
+                     {
+                      "cls": "View",
+                      "children": [
+                       {
+                        "cls": "Button",
+                        "text": "맨위로올라가기",
+                        "clickable": true
+                       }
+                      ]
+                     },
+                     {
+                      "cls": "View",
+                      "children": [
+                       {
+                        "cls": "ViewGroup",
+                        "children": [
+                         {
+                          "cls": "View",
+                          "text": "멤버십",
+                          "clickable": true,
+                          "children": [
+                           {
+                            "cls": "TextView",
+                            "text": "멤버십"
+                           }
+                          ]
+                         },
+                         {
+                          "cls": "View",
+                          "text": "적립/결제",
+                          "clickable": true,
+                          "children": [
+                           {
+                            "cls": "TextView"
+                           },
+                           {
+                            "cls": "TextView",
+                            "text": "적립/결제"
+                           }
+                          ]
+                         },
+                         {
+                          "cls": "View",
+                          "text": "스마트영수증",
+                          "clickable": true,
+                          "children": [
+                           {
+                            "cls": "TextView",
+                            "text": "스마트영수증"
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "cls": "TextView",
+                    "id": "loadingPopup"
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

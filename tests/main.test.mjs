@@ -17,6 +17,7 @@ hook.deregister();
 
 const signedIn = { user: { id: 'one', email: 'one@example.com' } };
 const input = { amount: 12300, merchant: '마트', category: 'grocery', payerId: 'one', paidOn: '2026-12-14' };
+const transferInput = { amount: 250000, fromMemberId: 'two', toMemberId: 'one', sentOn: '2026-12-14', memo: '생활비' };
 const turn = () => new Promise((resolve) => setImmediate(resolve));
 function deferred() {
   let resolve;
@@ -29,11 +30,12 @@ function harness(options = {}) {
     session: signedIn, member: true,
     members: [{ id: 'one', name: '하나' }, { id: 'two', name: '둘' }],
     settings: { totalBudget: 700000, groceryBudget: 400000, monthStartDay: 1 },
-    transactions: [], devices: [], ...options.state,
+    transactions: [], transfers: [], devices: [], receipts: {}, ...options.state,
   };
   const events = [];
   const writes = [];
   const reads = [];
+  const transferReads = [];
   const counts = { sessions: 0, members: 0, subscriptions: 0, stopped: 0, authStopped: 0 };
   let authChange;
   let realtime;
@@ -47,11 +49,19 @@ function harness(options = {}) {
     async getSettings() { return state.settings; },
     async listDevices() { return state.devices; },
     async listTransactions(range) { reads.push(range); return state.transactions; },
+    async listTransfers(range) {
+      transferReads.push(range);
+      return state.transfers.filter(({ sentOn }) => sentOn >= range.start && sentOn <= range.end);
+    },
+    async listPurchaseReceipts() { return state.receipts; },
+    async dismissPurchaseReceipt(id) { writes.push(['dismiss', id]); delete state.receipts[id]; },
     async addTransaction(value) { writes.push(['add', value]); state.transactions.push({ ...value, id: 'new', source: 'manual', createdAt: '2026-12-14T00:00:00Z' }); },
     async updateTransaction(id, value) { writes.push(['update', id, value]); },
     async deleteTransaction(id) { writes.push(['delete', id]); },
+    async addTransfer(value) { writes.push(['addTransfer', value]); state.transfers.push({ ...value, id: 'transfer-new', createdAt: '2026-12-14T00:00:00Z' }); },
+    async deleteTransfer(id) { writes.push(['deleteTransfer', id]); state.transfers = state.transfers.filter((row) => row.id !== id); },
     async saveSettings(value) { writes.push(['settings', value]); state.settings = value; },
-    async createDevice(label) { writes.push(['device', label]); return 'SB1.one-time-code'; },
+    async createDevice(label, kind) { writes.push(['device', label, kind]); return 'SB1.one-time-code'; },
     async revokeDevice(id) { writes.push(['revoke', id]); },
     subscribe(callback) { realtime = callback; counts.subscriptions += 1; return () => { counts.stopped += 1; }; },
   };
@@ -64,7 +74,8 @@ function harness(options = {}) {
       assert.equal(root.id, 'app');
       assert.deepEqual(Object.keys(handlers).sort(), [
         'signIn', 'signOut', 'addTransaction', 'updateTransaction', 'deleteTransaction', 'saveSettings',
-        'createDeviceCode', 'revokeDevice', 'changeMonth', 'refresh',
+        'createDeviceCode', 'revokeDevice', 'dismissReceipt', 'changeMonth', 'refresh',
+        'addTransfer', 'deleteTransfer',
       ].sort());
       return Object.fromEntries(['showLoading', 'showConfigMissing', 'showLogin', 'showNotMember', 'render', 'toast']
         .map((name) => [name, (...args) => events.push([name, ...args])]));
@@ -74,7 +85,7 @@ function harness(options = {}) {
     today: () => '2026-12-14',
   });
   return {
-    app, state, events, writes, reads, counts, api, doc,
+    app, state, events, writes, reads, transferReads, counts, api, doc,
     view: () => events.findLast(([name]) => name === 'render')?.[1],
     auth: (...args) => authChange(...args),
     realtime: (...args) => realtime(...args),
@@ -108,7 +119,12 @@ test('로그인, view 계약, 누적 기간 이동과 이번 기간 복귀', asy
   assert.deepEqual(h.view().me, { id: 'one', name: '하나' });
   assert.equal(h.view().period.start, '2026-12-01');
   assert.equal(h.view().summary.total.left, 700000);
-  assert.deepEqual(h.view().summary.byMember, [{ memberId: 'one', spent: 0 }, { memberId: 'two', spent: 0 }]);
+  assert.deepEqual(h.view().summary.byMember, [
+    { memberId: 'one', spent: 0, paid: 0, sent: 0, received: 0 },
+    { memberId: 'two', spent: 0, paid: 0, sent: 0, received: 0 },
+  ]);
+  assert.deepEqual(h.view().transfers, []);
+  assert.equal(h.view().pendingReview, null);
   for (const [direction, expected] of [[-1, '2026-11-01'], [-1, '2026-10-01'], [1, '2026-11-01'], [0, '2026-12-01']]) {
     await h.app.handlers.changeMonth(direction);
     assert.equal(h.view().period.start, expected);
@@ -242,4 +258,163 @@ test('초기 조회 실패는 로딩 화면에 머물지 않고 한국어 오류
   h.api.getSettings = async () => { throw new Error('예산 설정을 불러오지 못했습니다.'); };
   await h.app.start();
   assert.deepEqual(h.events.at(-1), ['showLogin', { error: '예산 설정을 불러오지 못했습니다.' }]);
+});
+
+test('양수 거래만 품목을 조회하고 view와 기기 상태를 전달한다', async (t) => {
+  const receipt = { source: 'lottemart', lines: [{ name: '시험 품목' }] };
+  const device = { id: 'tablet', kind: 'collector', status: { pending: 1 }, statusAt: '2026-12-14' };
+  const h = harness({ state: {
+    transactions: [{ ...input, id: 'paid' }, { ...input, id: 'refund', amount: -100 }],
+    receipts: { paid: receipt }, devices: [device],
+  } });
+  t.after(() => h.app.destroy());
+  h.api.listPurchaseReceipts = async (ids) => { assert.deepEqual(ids, ['paid']); return h.state.receipts; };
+  await h.app.start();
+  assert.deepEqual(h.view().receipts, { paid: receipt });
+  assert.deepEqual(h.view().devices, [device]);
+  await h.app.handlers.dismissReceipt('paid');
+  assert.deepEqual(h.writes, [['dismiss', 'paid']]);
+  assert.deepEqual(h.view().receipts, {});
+  assert.equal(h.reads.length, 2);
+  await assert.rejects(h.app.handlers.dismissReceipt(''), /내역/);
+});
+
+test('품목 읽기 실패는 장부를 그린 뒤 한 번만 알린다', async (t) => {
+  const h = harness({ state: { transactions: [{ ...input, id: 'paid' }] } });
+  t.after(() => h.app.destroy());
+  h.api.listPurchaseReceipts = async () => { throw new Error('품목을 불러오지 못했습니다.'); };
+  await h.app.start();
+  assert.deepEqual(h.view().receipts, {});
+  assert.equal(h.view().transactions.length, 1);
+  assert.deepEqual(h.events.slice(-2).map(([name]) => name), ['render', 'toast']);
+  assert.equal(h.events.filter(([name]) => name === 'toast').length, 1);
+});
+
+test('기기 종류를 전달하고 생략하면 card를 사용한다', async (t) => {
+  const h = harness();
+  t.after(() => h.app.destroy());
+  await h.app.start();
+  await h.app.handlers.createDeviceCode({ label: ' 태블릿 ', kind: 'collector' });
+  await h.app.handlers.createDeviceCode({ label: '폰' });
+  assert.deepEqual(h.writes, [['device', '태블릿', 'collector'], ['device', '폰', 'card']]);
+  await assert.rejects(h.app.handlers.createDeviceCode({ label: '태블릿', kind: 'unknown' }), /기기 종류/);
+});
+
+test('송금을 추가·삭제한 뒤 다시 읽고 부담액과 기간별 view를 갱신한다', async (t) => {
+  const h = harness({ state: { transactions: [
+    { ...input, amount: 550000 }, { ...input, amount: 50000, payerId: 'two' },
+  ] } });
+  t.after(() => h.app.destroy());
+  await h.app.start();
+  await h.app.handlers.addTransfer({ ...transferInput, memo: ' 생활비 ' });
+  assert.deepEqual(h.writes[0], ['addTransfer', transferInput]);
+  assert.deepEqual(h.view().transfers, [{ ...transferInput, id: 'transfer-new', createdAt: '2026-12-14T00:00:00Z' }]);
+  assert.deepEqual(h.view().summary.byMember, [
+    { memberId: 'one', paid: 550000, sent: 0, received: 250000, spent: 300000 },
+    { memberId: 'two', paid: 50000, sent: 250000, received: 0, spent: 300000 },
+  ]);
+  await h.app.handlers.changeMonth(-1);
+  assert.deepEqual(h.view().transfers, []);
+  assert.equal(h.view().summary.byMember[0].received, 0);
+  await h.app.handlers.changeMonth(0);
+  await h.app.handlers.deleteTransfer('transfer-new');
+  assert.deepEqual(h.view().transfers, []);
+  assert.equal(h.view().summary.byMember[0].spent, 550000);
+  assert.equal(h.view().summary.total.spent, 600000);
+  assert.deepEqual(h.writes[1], ['deleteTransfer', 'transfer-new']);
+  assert.deepEqual(h.transferReads, h.reads);
+  assert.equal(h.reads.length, 5);
+});
+
+test('송금의 금액·서로 다른 명단 사용자·실제 날짜·메모를 한국어 오류로 검증한다', async (t) => {
+  const h = harness();
+  t.after(() => h.app.destroy());
+  await h.app.start();
+  for (const amount of [0, -1, 1.5, NaN, Infinity, '1000', null, undefined, 2147483648]) {
+    await assert.rejects(h.app.handlers.addTransfer({ ...transferInput, amount }), /금액을 1원 이상 정수/);
+  }
+  for (const [value, message] of [
+    [{ fromMemberId: 'outsider' }, /보낸 사람/], [{ toMemberId: 'outsider' }, /받는 사람/],
+    [{ fromMemberId: 'one' }, /보낸 사람과 받는 사람이 같아요/],
+    ...['2026-02-29', '2026-04-31', '2026-2-01', '0000-01-01', '', null, undefined].map((sentOn) => [{ sentOn }, /날짜/]),
+    ...['가'.repeat(101), '😀'.repeat(101), null, 12, {}].map((memo) => [{ memo }, /메모/]),
+  ]) {
+    await assert.rejects(h.app.handlers.addTransfer({ ...transferInput, ...value }), message);
+  }
+  await assert.rejects(h.app.handlers.addTransfer(), /금액/);
+  await assert.rejects(h.app.handlers.deleteTransfer(''), /내역/);
+  assert.equal(h.writes.length, 0);
+  await h.app.handlers.addTransfer({ ...transferInput, amount: 1, memo: undefined, sentOn: '2028-02-29' });
+  await h.app.handlers.addTransfer({ ...transferInput, amount: 2147483647, memo: '😀'.repeat(100) });
+  assert.equal(h.writes[0][1].memo, '');
+  assert.equal(h.writes[1][1].memo, '😀'.repeat(100));
+});
+
+test('명단 밖이거나 로그아웃한 사용자는 송금을 추가·삭제할 수 없다', async (t) => {
+  for (const state of [{ member: false }, { session: null }]) {
+    const h = harness({ state });
+    t.after(() => h.app.destroy());
+    await h.app.start();
+    await assert.rejects(h.app.handlers.addTransfer(transferInput), /명단/);
+    await assert.rejects(h.app.handlers.deleteTransfer('transfer-new'), /명단/);
+    assert.equal(h.writes.length, 0);
+    assert.equal(h.transferReads.length, 0);
+  }
+});
+
+test('확인할 결제는 연결된 카드 기기의 유효한 정수만 합산하고 0과 모름을 구분한다', async (t) => {
+  const card = (status, extra = {}) => ({ kind: 'card', revoked: false, status, ...extra });
+  const ignored = [
+    card({ pending_review: 4 }, { revoked: true }),
+    card({ pending_review: 6 }, { kind: 'collector' }),
+    ...[undefined, null, {}, { pending_review: null }, { pending_review: '2' },
+      { pending_review: 1.5 }, { pending_review: -1 }, { pending_review: 1000 },
+      { pending_review: NaN }, { pending_review: Infinity }, { pending_review: true }].map((status) => card(status)),
+  ];
+  for (const [devices, expected] of [
+    [[], null], [ignored, null], [[...ignored, card({ pending_review: 0 })], 0],
+    [[...ignored, card({ pending_review: 2 }), card({ pending_review: 999 }), card({ pending_review: 3 })], 1004],
+  ]) {
+    const h = harness({ state: { devices } });
+    t.after(() => h.app.destroy());
+    await h.app.start();
+    assert.equal(h.view().pendingReview, expected);
+  }
+});
+
+test('송금 저장 뒤 조회 실패는 중복 저장을 유발하는 저장 오류로 돌려주지 않는다', async (t) => {
+  const h = harness();
+  t.after(() => h.app.destroy());
+  await h.app.start();
+  h.api.listTransfers = async () => { throw new Error('송금 내역을 불러오지 못했습니다.'); };
+  await h.app.handlers.addTransfer(transferInput);
+  assert.equal(h.writes.length, 1);
+  assert.match(h.events.at(-1)[1], /변경은 저장했지만/);
+  assert.equal(h.events.filter(([name]) => name === 'render').length, 1);
+});
+
+test('품목을 기다리는 중 기간·세션이 바뀌면 이전 응답과 오류를 표시하지 않는다', async (t) => {
+  for (const sessionChanged of [false, true]) {
+    const h = harness({ state: { transactions: [{ ...input, id: 'paid' }] } });
+    t.after(() => h.app.destroy());
+    await h.app.start();
+    const entered = deferred();
+    const blocked = deferred();
+    let first = true;
+    h.api.listPurchaseReceipts = async () => {
+      if (first) { first = false; entered.resolve(); await blocked.promise; throw new Error('이전 품목 오류'); }
+      return {};
+    };
+    const pending = h.app.handlers.refresh();
+    await entered.promise;
+    let changed;
+    if (sessionChanged) { h.state.session = null; h.auth('SIGNED_OUT', null); }
+    else changed = h.app.handlers.changeMonth(-1);
+    blocked.resolve();
+    await Promise.all([pending, changed]);
+    assert.equal(h.events.filter(([name]) => name === 'toast').length, 0);
+    assert.equal(h.events.filter(([name]) => name === 'render').length, sessionChanged ? 1 : 2);
+    assert.equal(h.events.at(-1)[0], sessionChanged ? 'showLogin' : 'render');
+    if (!sessionChanged) assert.equal(h.view().period.start, '2026-11-01');
+  }
 });

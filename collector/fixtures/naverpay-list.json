@@ -1,0 +1,58 @@
+{
+ "package": "com.naverfin.payapp",
+ "screen": "list",
+ "note": "기기에서 읽은 글자 순서를 보고 손으로 만든 결제내역 목록 예시입니다. 실제 화면의 누를 수 있는 칸 구조는 태블릿에서 다시 확인해야 합니다. 이름·날짜·상품명은 가짜 값입니다.",
+ "root": {
+  "cls": "FrameLayout",
+  "children": [
+   {
+    "cls": "WebView",
+    "scrollable": true,
+    "children": [
+     {"cls": "TextView", "text": "전체 결제내역", "clickable": true},
+     {"cls": "TextView", "text": "쇼핑", "clickable": true},
+     {"cls": "TextView", "text": "현장결제", "clickable": true},
+     {"cls": "TextView", "text": "가맹점", "clickable": true},
+     {"cls": "TextView", "text": "예약·주문", "clickable": true},
+     {
+      "cls": "View",
+      "clickable": true,
+      "children": [
+       {"cls": "TextView", "text": "배송중"},
+       {"cls": "TextView", "text": "내일(일) 도착보장"},
+       {"cls": "TextView", "text": "01. 10. 20:15 결제"},
+       {"cls": "TextView", "text": "테스트 라면 묶음(120g X 20개)"},
+       {"cls": "TextView", "text": "11,950원"},
+       {"cls": "Button", "text": "구매확정하고 597원 받기", "clickable": true},
+       {"cls": "TextView", "text": "삭제", "clickable": true}
+      ]
+     },
+     {
+      "cls": "View",
+      "clickable": true,
+      "children": [
+       {"cls": "TextView", "text": "배송완료"},
+       {"cls": "TextView", "text": "01.12.(월) 자동 구매확정 예정"},
+       {"cls": "TextView", "text": "01. 08. 19:02 결제"},
+       {"cls": "TextView", "text": "(EVENT) 테스트 상품권 5만원권 / 온라인전용"},
+       {"cls": "TextView", "text": "186,000원"},
+       {"cls": "TextView", "text": "펼쳐보기", "clickable": true},
+       {"cls": "TextView", "text": "삭제", "clickable": true}
+      ]
+     },
+     {"cls": "View", "text": "로그아웃", "clickable": true}
+    ]
+   },
+   {
+    "cls": "LinearLayout",
+    "children": [
+     {"cls": "FrameLayout", "clickable": true, "children": [{"cls": "TextView", "text": "금융"}]},
+     {"cls": "FrameLayout", "clickable": true, "children": [{"cls": "TextView", "text": "포인트"}]},
+     {"cls": "FrameLayout", "clickable": true, "children": [{"cls": "TextView", "text": "결제"}]},
+     {"cls": "FrameLayout", "clickable": true, "children": [{"cls": "TextView", "text": "증권"}]},
+     {"cls": "FrameLayout", "clickable": true, "children": [{"cls": "TextView", "text": "부동산"}]}
+    ]
+   }
+  ]
+ }
+}

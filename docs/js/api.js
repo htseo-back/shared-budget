@@ -2,8 +2,12 @@ const SUPABASE_MODULE = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+e
 const MEMBER_COLUMNS = 'user_id,display_name,created_at';
 const SETTINGS_COLUMNS = 'total_budget,grocery_budget,month_start_day';
 const TRANSACTION_COLUMNS = 'id,paid_on,amount,merchant,category,payer_id,source,created_at';
-const DEVICE_COLUMNS = 'id,label,member_id,created_at,last_used_at,revoked_at';
+const TRANSFER_COLUMNS = 'id,sent_on,amount,from_member,to_member,memo,created_at';
+const DEVICE_COLUMNS = 'id,label,member_id,created_at,last_used_at,revoked_at,kind,status,status_at';
+const RECEIPT_COLUMNS = 'transaction_id,source,store_label,purchased_at,items_total,discount_total,delivery_fee,adjust_total,paid_amount,created_at';
+const ITEM_COLUMNS = 'transaction_id,line_no,kind,name,unit_price,quantity,amount,applies_to';
 const PAGE_SIZE = 500;
+const RECEIPT_BATCH_SIZE = 100;
 let channelNumber = 0;
 
 function koreanError(error, fallback) {
@@ -42,9 +46,28 @@ const transactionToRow = (value) => ({
   amount: value.amount, merchant: value.merchant, category: value.category,
   payer_id: value.payerId, paid_on: value.paidOn,
 });
+const transferFromRow = (row) => ({
+  id: row.id, sentOn: row.sent_on, amount: row.amount, fromMemberId: row.from_member,
+  toMemberId: row.to_member, memo: row.memo, createdAt: row.created_at,
+});
+const transferToRow = (value) => ({
+  sent_on: value.sentOn, amount: value.amount, from_member: value.fromMemberId,
+  to_member: value.toMemberId, memo: value.memo ?? '',
+});
 const deviceFromRow = (row) => ({
   id: row.id, label: row.label, memberId: row.member_id, createdAt: row.created_at,
   lastUsedAt: row.last_used_at, revoked: row.revoked_at !== null,
+  kind: row.kind, status: row.status, statusAt: row.status_at,
+});
+const receiptFromRow = (row) => ({
+  transactionId: row.transaction_id, source: row.source, storeLabel: row.store_label,
+  purchasedAt: row.purchased_at, itemsTotal: row.items_total, discountTotal: row.discount_total,
+  deliveryFee: row.delivery_fee, adjustTotal: row.adjust_total, paidAmount: row.paid_amount,
+  createdAt: row.created_at, lines: [],
+});
+const itemFromRow = (row) => ({
+  lineNo: row.line_no, kind: row.kind, name: row.name, unitPrice: row.unit_price,
+  quantity: row.quantity, amount: row.amount, appliesTo: row.applies_to,
 });
 
 function connectionCode(url, key, token) {
@@ -172,13 +195,62 @@ export function createApi({ url, key, client }) {
     async deleteTransaction(id) {
       await request((c) => c.from('transactions').delete().eq('id', id).select('id').single(), '거래 내역을 삭제하지 못했습니다. 새로고침해 주세요.');
     },
+    async listTransfers({ start, end }) {
+      const rows = [];
+      for (let from = 0; ; from += PAGE_SIZE) {
+        const page = await request((c) => c.from('transfers').select(TRANSFER_COLUMNS)
+          .gte('sent_on', start).lte('sent_on', end)
+          .order('sent_on', { ascending: false }).order('created_at', { ascending: false })
+          .order('id', { ascending: false }).range(from, from + PAGE_SIZE - 1), '송금 내역을 불러오지 못했습니다.');
+        rows.push(...page);
+        if (page.length < PAGE_SIZE) break;
+      }
+      return rows.map(transferFromRow);
+    },
+    async addTransfer(value) {
+      const row = await request((c) => c.from('transfers').insert(transferToRow(value))
+        .select(TRANSFER_COLUMNS).single(), '송금 내역을 추가하지 못했습니다.');
+      return transferFromRow(row);
+    },
+    async deleteTransfer(id) {
+      await request((c) => c.from('transfers').delete().eq('id', id).select('id').single(), '송금 내역을 삭제하지 못했습니다. 새로고침해 주세요.');
+    },
+    // { [transactionId]: { transactionId, source, ..., lines: [...] } } 형태로 반환합니다.
+    // 지운 영수증과 품목이 없는 결제는 결과에 포함하지 않습니다.
+    async listPurchaseReceipts(transactionIds) {
+      const ids = [...new Set(transactionIds)];
+      const receipts = {};
+      // 긴 URL과 응답 한도를 피하고, 품목이 많은 달에도 모든 줄을 읽습니다.
+      for (let offset = 0; offset < ids.length; offset += RECEIPT_BATCH_SIZE) {
+        const batch = ids.slice(offset, offset + RECEIPT_BATCH_SIZE);
+        const rows = await request((c) => c.from('purchase_receipts').select(RECEIPT_COLUMNS)
+          .in('transaction_id', batch).is('dismissed_at', null)
+          .order('transaction_id', { ascending: true }).range(0, RECEIPT_BATCH_SIZE - 1), '구매 품목을 불러오지 못했습니다.');
+        for (const row of rows) receipts[row.transaction_id] = receiptFromRow(row);
+        if (!rows.length) continue;
+        const receiptIds = rows.map((row) => row.transaction_id);
+        for (let from = 0; ; from += PAGE_SIZE) {
+          const lines = await request((c) => c.from('purchase_items').select(ITEM_COLUMNS)
+            .in('transaction_id', receiptIds)
+            .order('transaction_id', { ascending: true }).order('line_no', { ascending: true })
+            .range(from, from + PAGE_SIZE - 1), '구매 품목을 불러오지 못했습니다.');
+          for (const line of lines) receipts[line.transaction_id].lines.push(itemFromRow(line));
+          if (lines.length < PAGE_SIZE) break;
+        }
+      }
+      return receipts;
+    },
+    async dismissPurchaseReceipt(transactionId) {
+      await request((c) => c.from('purchase_receipts').update({ dismissed_at: new Date().toISOString() })
+        .eq('transaction_id', transactionId).select('transaction_id').single(), '구매 품목을 지우지 못했습니다. 새로고침해 주세요.');
+    },
     async listDevices() {
       const rows = await request((c) => c.from('devices').select(DEVICE_COLUMNS)
         .order('created_at', { ascending: true }), '연결된 기기를 불러오지 못했습니다.');
       return rows.map(deviceFromRow);
     },
-    async createDevice(label) {
-      const token = await request((c) => c.rpc('create_device', { p_label: label }), '기기 연결 코드를 만들지 못했습니다.');
+    async createDevice(label, kind = 'card') {
+      const token = await request((c) => c.rpc('create_device', { p_label: label, p_kind: kind }), '기기 연결 코드를 만들지 못했습니다.');
       if (typeof token !== 'string' || !token) throw new Error('기기 연결 코드를 받지 못했습니다. 다시 시도해 주세요.');
       return connectionCode(url, key, token);
     },
@@ -190,6 +262,8 @@ export function createApi({ url, key, client }) {
       return observe((c) => {
         const channel = c.channel(`shared-budget-transactions-${++channelNumber}`)
           .on('postgres_changes', { event: '*', schema: 'public', table: 'transactions' }, () => onChange())
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'transfers' }, () => onChange())
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'purchase_receipts' }, () => onChange())
           .subscribe((status, error) => {
             if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
               onChange(koreanError(error, '실시간 연결이 끊겼습니다. 새로고침해 주세요.'));

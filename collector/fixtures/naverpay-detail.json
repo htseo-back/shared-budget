@@ -1,0 +1,2005 @@
+{
+ "package": "com.naverfin.payapp",
+ "screen": "detail",
+ "note": "실제 화면 구조를 바탕으로 이름·주소·번호·날짜·상품명을 가짜 값으로 바꾼 시험용 화면입니다. 금액 구조는 원래 영수증과 같습니다.",
+ "root": {
+  "cls": "FrameLayout",
+  "children": [
+   {
+    "cls": "LinearLayout",
+    "children": [
+     {
+      "cls": "FrameLayout",
+      "children": [
+       {
+        "cls": "LinearLayout",
+        "id": "com.naverfin.payapp:id/action_bar_root",
+        "children": [
+         {
+          "cls": "FrameLayout",
+          "id": "android:id/content",
+          "children": [
+           {
+            "cls": "ViewGroup",
+            "id": "com.naverfin.payapp:id/rootView",
+            "children": [
+             {
+              "cls": "View",
+              "id": "com.naverfin.payapp:id/statusBar"
+             },
+             {
+              "cls": "ViewGroup",
+              "id": "com.naverfin.payapp:id/contentContainer",
+              "children": [
+               {
+                "cls": "FrameLayout",
+                "id": "com.naverfin.payapp:id/container",
+                "children": [
+                 {
+                  "cls": "ViewGroup",
+                  "id": "com.naverfin.payapp:id/webviewContainer",
+                  "children": [
+                   {
+                    "cls": "FrameLayout",
+                    "id": "com.naverfin.payapp:id/extraViewContainer"
+                   },
+                   {
+                    "cls": "ViewGroup",
+                    "id": "com.naverfin.payapp:id/swipeRefresh",
+                    "children": [
+                     {
+                      "cls": "WebView",
+                      "children": [
+                       {
+                        "cls": "WebView",
+                        "scrollable": true,
+                        "children": [
+                         {
+                          "cls": "View",
+                          "children": [
+                           {
+                            "cls": "View",
+                            "id": "__next",
+                            "children": [
+                             {
+                              "cls": "View",
+                              "children": [
+                               {
+                                "cls": "View",
+                                "children": [
+                                 {
+                                  "cls": "View",
+                                  "children": [
+                                   {
+                                    "cls": "View",
+                                    "children": [
+                                     {
+                                      "cls": "View",
+                                      "text": "네이버페이",
+                                      "clickable": true,
+                                      "children": [
+                                       {
+                                        "cls": "View",
+                                        "desc": "네이버페이",
+                                        "clickable": true,
+                                        "children": [
+                                         {
+                                          "cls": "Image"
+                                         },
+                                         {
+                                          "cls": "TextView",
+                                          "text": "네이버페이"
+                                         },
+                                         {
+                                          "cls": "TextView"
+                                         }
+                                        ]
+                                       }
+                                      ]
+                                     },
+                                     {
+                                      "cls": "TextView",
+                                      "text": "주문 상세정보"
+                                     },
+                                     {
+                                      "cls": "View",
+                                      "children": [
+                                       {
+                                        "cls": "Button",
+                                        "text": "창닫기",
+                                        "clickable": true
+                                       }
+                                      ]
+                                     }
+                                    ]
+                                   }
+                                  ]
+                                 }
+                                ]
+                               },
+                               {
+                                "cls": "View",
+                                "children": [
+                                 {
+                                  "cls": "View",
+                                  "id": "content",
+                                  "children": [
+                                   {
+                                    "cls": "View",
+                                    "id": "m_pay_orderdetails_top",
+                                    "children": [
+                                     {
+                                      "cls": "View",
+                                      "children": [
+                                       {
+                                        "cls": "View",
+                                        "id": "m_pay_orderdetails_top_tgtLREC",
+                                        "children": [
+                                         {
+                                          "cls": "View",
+                                          "children": [
+                                           {
+                                            "cls": "View",
+                                            "id": "gfp_sf_body",
+                                            "children": [
+                                             {
+                                              "cls": "View",
+                                              "id": "gfp_sf_align",
+                                              "children": [
+                                               {
+                                                "cls": "View",
+                                                "desc": "[광고]테스트 앱 광고입니다.",
+                                                "clickable": true,
+                                                "children": [
+                                                 {
+                                                  "cls": "Image",
+                                                  "desc": "[광고]테스트 앱 광고입니다."
+                                                 }
+                                                ]
+                                               }
+                                              ]
+                                             },
+                                             {
+                                              "cls": "View",
+                                              "children": [
+                                               {
+                                                "cls": "Button",
+                                                "text": "광고 옵션",
+                                                "clickable": true
+                                               }
+                                              ]
+                                             }
+                                            ]
+                                           }
+                                          ]
+                                         }
+                                        ]
+                                       }
+                                      ]
+                                     }
+                                    ]
+                                   },
+                                   {
+                                    "cls": "View",
+                                    "children": [
+                                     {
+                                      "cls": "View",
+                                      "children": [
+                                       {
+                                        "cls": "View",
+                                        "text": "2026.01.10. 20:15:30"
+                                       }
+                                      ]
+                                     },
+                                     {
+                                      "cls": "View",
+                                      "text": "주문번호"
+                                     },
+                                     {
+                                      "cls": "TextView",
+                                      "text": "2026011000000001"
+                                     },
+                                     {
+                                      "cls": "View",
+                                      "children": [
+                                       {
+                                        "cls": "Button",
+                                        "text": "영수증",
+                                        "clickable": true
+                                       }
+                                      ]
+                                     }
+                                    ]
+                                   },
+                                   {
+                                    "cls": "View",
+                                    "desc": "멤버십 전용 혜택 멤버십 전용 혜택 패밀리 대표에게 결제 요청하기",
+                                    "clickable": true,
+                                    "children": [
+                                     {
+                                      "cls": "Image",
+                                      "desc": "멤버십 전용 혜택"
+                                     },
+                                     {
+                                      "cls": "View",
+                                      "text": "멤버십 전용 혜택"
+                                     },
+                                     {
+                                      "cls": "TextView",
+                                      "text": "패밀리 대표에게 결제 요청하기"
+                                     },
+                                     {
+                                      "cls": "Image"
+                                     }
+                                    ]
+                                   },
+                                   {
+                                    "cls": "View",
+                                    "children": [
+                                     {
+                                      "cls": "TextView",
+                                      "text": "주문상품"
+                                     },
+                                     {
+                                      "cls": "View",
+                                      "children": [
+                                       {
+                                        "cls": "Image"
+                                       }
+                                      ]
+                                     },
+                                     {
+                                      "cls": "Button",
+                                      "text": "접기",
+                                      "clickable": true
+                                     }
+                                    ]
+                                   },
+                                   {
+                                    "cls": "ListView",
+                                    "children": [
+                                     {
+                                      "cls": "View",
+                                      "children": [
+                                       {
+                                        "cls": "View",
+                                        "desc": "판매자명 테스트 브랜드스토어",
+                                        "clickable": true,
+                                        "children": [
+                                         {
+                                          "cls": "View",
+                                          "text": "판매자명테스트 브랜드스토어"
+                                         },
+                                         {
+                                          "cls": "Image"
+                                         }
+                                        ]
+                                       },
+                                       {
+                                        "cls": "TextView",
+                                        "text": "무료 배송"
+                                       },
+                                       {
+                                        "cls": "View",
+                                        "children": [
+                                         {
+                                          "cls": "Button",
+                                          "text": "문의하기",
+                                          "clickable": true
+                                         }
+                                        ]
+                                       },
+                                       {
+                                        "cls": "ListView",
+                                        "children": [
+                                         {
+                                          "cls": "View",
+                                          "children": [
+                                           {
+                                            "cls": "View",
+                                            "children": [
+                                             {
+                                              "cls": "View",
+                                              "text": "배송중"
+                                             }
+                                            ]
+                                           },
+                                           {
+                                            "cls": "Image"
+                                           },
+                                           {
+                                            "cls": "TextView",
+                                            "text": "내일배송"
+                                           },
+                                           {
+                                            "cls": "View",
+                                            "text": "내일 01.11.(일) 도착보장"
+                                           },
+                                           {
+                                            "cls": "View",
+                                            "children": [
+                                             {
+                                              "cls": "View",
+                                              "desc": "테스트 라면 묶음(120g X 20개)",
+                                              "clickable": true,
+                                              "children": [
+                                               {
+                                                "cls": "View",
+                                                "children": [
+                                                 {
+                                                  "cls": "Image",
+                                                  "desc": "테스트 라면 묶음(120g X 20개)"
+                                                 }
+                                                ]
+                                               }
+                                              ]
+                                             },
+                                             {
+                                              "cls": "View",
+                                              "desc": "상품명 테스트 라면 묶음(120g X 20개)",
+                                              "clickable": true,
+                                              "children": [
+                                               {
+                                                "cls": "View",
+                                                "text": "상품명테스트 라면 묶음(120g X 20개)"
+                                               }
+                                              ]
+                                             },
+                                             {
+                                              "cls": "ListView",
+                                              "children": [
+                                               {
+                                                "cls": "View",
+                                                "children": [
+                                                 {
+                                                  "cls": "TextView",
+                                                  "text": "수량"
+                                                 },
+                                                 {
+                                                  "cls": "View",
+                                                  "children": [
+                                                   {
+                                                    "cls": "View",
+                                                    "text": "1개"
+                                                   }
+                                                  ]
+                                                 }
+                                                ]
+                                               }
+                                              ]
+                                             },
+                                             {
+                                              "cls": "View",
+                                              "children": [
+                                               {
+                                                "cls": "TextView",
+                                                "text": "상품가격"
+                                               },
+                                               {
+                                                "cls": "TextView",
+                                                "text": "11,950"
+                                               },
+                                               {
+                                                "cls": "TextView",
+                                                "text": "원"
+                                               },
+                                               {
+                                                "cls": "View",
+                                                "text": "16,610"
+                                               },
+                                               {
+                                                "cls": "TextView",
+                                                "text": "네이버페이플러스 멤버십"
+                                               },
+                                               {
+                                                "cls": "Image"
+                                               }
+                                              ]
+                                             },
+                                             {
+                                              "cls": "View",
+                                              "children": [
+                                               {
+                                                "cls": "TextView",
+                                                "text": "상품주문번호 : 2026011000000002"
+                                               },
+                                               {
+                                                "cls": "Button",
+                                                "text": "복사",
+                                                "clickable": true
+                                               }
+                                              ]
+                                             }
+                                            ]
+                                           },
+                                           {
+                                            "cls": "View",
+                                            "children": [
+                                             {
+                                              "cls": "Button",
+                                              "text": "배송조회",
+                                              "clickable": true
+                                             }
+                                            ]
+                                           },
+                                           {
+                                            "cls": "View",
+                                            "children": [
+                                             {
+                                              "cls": "Button",
+                                              "text": "구매확정",
+                                              "clickable": true
+                                             }
+                                            ]
+                                           },
+                                           {
+                                            "cls": "View",
+                                            "children": [
+                                             {
+                                              "cls": "Button",
+                                              "text": "반품요청",
+                                              "clickable": true
+                                             }
+                                            ]
+                                           },
+                                           {
+                                            "cls": "View",
+                                            "children": [
+                                             {
+                                              "cls": "Button",
+                                              "text": "교환요청",
+                                              "clickable": true
+                                             }
+                                            ]
+                                           }
+                                          ]
+                                         }
+                                        ]
+                                       }
+                                      ]
+                                     }
+                                    ]
+                                   },
+                                   {
+                                    "cls": "View",
+                                    "children": [
+                                     {
+                                      "cls": "TextView",
+                                      "text": "배송지"
+                                     }
+                                    ]
+                                   },
+                                   {
+                                    "cls": "View",
+                                    "text": "배송지명홍길동(홍길동)"
+                                   },
+                                   {
+                                    "cls": "View",
+                                    "children": [
+                                     {
+                                      "cls": "TextView",
+                                      "text": "연락처010-0***-0***"
+                                     }
+                                    ]
+                                   },
+                                   {
+                                    "cls": "Button",
+                                    "text": "주소 서울특별시 테스트구 ***** (00000) 보기",
+                                    "clickable": true
+                                   },
+                                   {
+                                    "cls": "ListView",
+                                    "children": [
+                                     {
+                                      "cls": "View",
+                                      "text": "수령위치문 앞"
+                                     },
+                                     {
+                                      "cls": "View",
+                                      "children": [
+                                       {
+                                        "cls": "TextView"
+                                       },
+                                       {
+                                        "cls": "TextView",
+                                        "text": "출입방법"
+                                       },
+                                       {
+                                        "cls": "TextView",
+                                        "text": "공동현관"
+                                       }
+                                      ]
+                                     },
+                                     {
+                                      "cls": "View",
+                                      "children": [
+                                       {
+                                        "cls": "TextView"
+                                       },
+                                       {
+                                        "cls": "TextView",
+                                        "text": "출입방법"
+                                       },
+                                       {
+                                        "cls": "TextView",
+                                        "text": "#*****"
+                                       }
+                                      ]
+                                     }
+                                    ]
+                                   },
+                                   {
+                                    "cls": "ListView",
+                                    "children": [
+                                     {
+                                      "cls": "View",
+                                      "text": "출입방법/수령위치는 N배송 판매자에게만 전달됩니다."
+                                     }
+                                    ]
+                                   },
+                                   {
+                                    "cls": "View",
+                                    "children": [
+                                     {
+                                      "cls": "TextView",
+                                      "text": "결제정보"
+                                     },
+                                     {
+                                      "cls": "View",
+                                      "children": [
+                                       {
+                                        "cls": "Image"
+                                       }
+                                      ]
+                                     },
+                                     {
+                                      "cls": "Button",
+                                      "text": "접기",
+                                      "clickable": true
+                                     }
+                                    ]
+                                   },
+                                   {
+                                    "cls": "ListView",
+                                    "children": [
+                                     {
+                                      "cls": "View",
+                                      "text": "주문금액"
+                                     },
+                                     {
+                                      "cls": "View",
+                                      "text": "총 11,950원"
+                                     },
+                                     {
+                                      "cls": "View",
+                                      "children": [
+                                       {
+                                        "cls": "ListView",
+                                        "children": [
+                                         {
+                                          "cls": "View",
+                                          "text": "상품금액"
+                                         },
+                                         {
+                                          "cls": "View",
+                                          "text": "16,610원"
+                                         },
+                                         {
+                                          "cls": "View",
+                                          "text": "쿠폰할인 안내 보기",
+                                          "children": [
+                                           {
+                                            "cls": "TextView",
+                                            "text": "쿠폰할인"
+                                           },
+                                           {
+                                            "cls": "Button",
+                                            "text": "안내 보기",
+                                            "clickable": true
+                                           }
+                                          ]
+                                         },
+                                         {
+                                          "cls": "View",
+                                          "text": "-4,660원"
+                                         },
+                                         {
+                                          "cls": "View",
+                                          "text": "배송비"
+                                         },
+                                         {
+                                          "cls": "View",
+                                          "text": "0원"
+                                         }
+                                        ]
+                                       }
+                                      ]
+                                     }
+                                    ]
+                                   },
+                                   {
+                                    "cls": "ListView",
+                                    "children": [
+                                     {
+                                      "cls": "View",
+                                      "text": "카드 간편결제"
+                                     },
+                                     {
+                                      "cls": "View",
+                                      "text": "11,950원"
+                                     },
+                                     {
+                                      "cls": "View",
+                                      "children": [
+                                       {
+                                        "cls": "ListView",
+                                        "children": [
+                                         {
+                                          "cls": "View",
+                                          "children": [
+                                           {
+                                            "cls": "TextView",
+                                            "text": "테스트 0000 **** **** ****"
+                                           },
+                                           {
+                                            "cls": "TextView"
+                                           },
+                                           {
+                                            "cls": "TextView",
+                                            "text": "일시불"
+                                           }
+                                          ]
+                                         }
+                                        ]
+                                       },
+                                       {
+                                        "cls": "ListView",
+                                        "children": [
+                                         {
+                                          "cls": "View",
+                                          "text": "무이자 적용 여부는 카드사로 문의하시면 정확하게 확인할 수 있습니다."
+                                         }
+                                        ]
+                                       }
+                                      ]
+                                     }
+                                    ]
+                                   },
+                                   {
+                                    "cls": "Button",
+                                    "text": "다음 주문 시 최대 357원 받을 수 있는 충전결제 사용하기",
+                                    "clickable": true
+                                   },
+                                   {
+                                    "cls": "View",
+                                    "children": [
+                                     {
+                                      "cls": "TextView",
+                                      "text": "포인트 혜택"
+                                     },
+                                     {
+                                      "cls": "View",
+                                      "children": [
+                                       {
+                                        "cls": "View",
+                                        "text": "최대 747원"
+                                       },
+                                       {
+                                        "cls": "Image"
+                                       }
+                                      ]
+                                     },
+                                     {
+                                      "cls": "Button",
+                                      "text": "접기",
+                                      "clickable": true
+                                     }
+                                    ]
+                                   },
+                                   {
+                                    "cls": "ListView",
+                                    "children": [
+                                     {
+                                      "cls": "View",
+                                      "text": "구매적립 안내 보기",
+                                      "children": [
+                                       {
+                                        "cls": "Button",
+                                        "text": "구매적립 안내 보기",
+                                        "clickable": true
+                                       }
+                                      ]
+                                     },
+                                     {
+                                      "cls": "View",
+                                      "text": "총 597원"
+                                     },
+                                     {
+                                      "cls": "View",
+                                      "children": [
+                                       {
+                                        "cls": "ListView",
+                                        "children": [
+                                         {
+                                          "cls": "View",
+                                          "text": "기본적립"
+                                         },
+                                         {
+                                          "cls": "View",
+                                          "text": "119원"
+                                         },
+                                         {
+                                          "cls": "View",
+                                          "text": "멤버십 추가적립",
+                                          "children": [
+                                           {
+                                            "cls": "TextView",
+                                            "text": "멤버십 추가적립"
+                                           },
+                                           {
+                                            "cls": "Image",
+                                            "id": "rsg9pv"
+                                           }
+                                          ]
+                                         },
+                                         {
+                                          "cls": "View",
+                                          "text": "478원"
+                                         }
+                                        ]
+                                       }
+                                      ]
+                                     },
+                                     {
+                                      "cls": "View",
+                                      "text": "리뷰적립 안내 보기",
+                                      "children": [
+                                       {
+                                        "cls": "Button",
+                                        "text": "리뷰적립 안내 보기",
+                                        "clickable": true
+                                       }
+                                      ]
+                                     },
+                                     {
+                                      "cls": "View",
+                                      "text": "최대 150원"
+                                     }
+                                    ]
+                                   },
+                                   {
+                                    "cls": "ListView",
+                                    "children": [
+                                     {
+                                      "cls": "View",
+                                      "text": "동일상품의 상품/한달리뷰 적립은 각 1회로 제한"
+                                     }
+                                    ]
+                                   },
+                                   {
+                                    "cls": "View",
+                                    "id": "m_pay_paid_end",
+                                    "children": [
+                                     {
+                                      "cls": "View",
+                                      "children": [
+                                       {
+                                        "cls": "View",
+                                        "id": "m_pay_paid_end_tgtLREC",
+                                        "children": [
+                                         {
+                                          "cls": "View",
+                                          "scrollable": true,
+                                          "children": [
+                                           {
+                                            "cls": "View",
+                                            "id": "gfp_sf_body",
+                                            "children": [
+                                             {
+                                              "cls": "View",
+                                              "id": "gfp_sf_align",
+                                              "children": [
+                                               {
+                                                "cls": "View",
+                                                "children": [
+                                                 {
+                                                  "cls": "View",
+                                                  "children": [
+                                                   {
+                                                    "cls": "View",
+                                                    "desc": "광고 이미지 CJ제일제당 AD",
+                                                    "clickable": true,
+                                                    "children": [
+                                                     {
+                                                      "cls": "View",
+                                                      "children": [
+                                                       {
+                                                        "cls": "Image",
+                                                        "desc": "광고 이미지"
+                                                       }
+                                                      ]
+                                                     },
+                                                     {
+                                                      "cls": "View",
+                                                      "text": "CJ제일제당"
+                                                     },
+                                                     {
+                                                      "cls": "Image",
+                                                      "desc": "AD"
+                                                     }
+                                                    ]
+                                                   }
+                                                  ]
+                                                 },
+                                                 {
+                                                  "cls": "View",
+                                                  "desc": "12/14 부터 오늘끝딜! 잠시 후에 끝나요",
+                                                  "clickable": true,
+                                                  "children": [
+                                                   {
+                                                    "cls": "TextView",
+                                                    "text": "12/14 부터 오늘끝딜!"
+                                                   },
+                                                   {
+                                                    "cls": "TextView",
+                                                    "text": "잠시 후에 끝나요"
+                                                   }
+                                                  ]
+                                                 },
+                                                 {
+                                                  "cls": "View",
+                                                  "desc": "프로모션 상품 보러가기",
+                                                  "clickable": true,
+                                                  "children": [
+                                                   {
+                                                    "cls": "View",
+                                                    "children": [
+                                                     {
+                                                      "cls": "Image"
+                                                     }
+                                                    ]
+                                                   },
+                                                   {
+                                                    "cls": "TextView",
+                                                    "text": "프로모션 상품"
+                                                   },
+                                                   {
+                                                    "cls": "TextView",
+                                                    "text": "보러가기"
+                                                   }
+                                                  ]
+                                                 },
+                                                 {
+                                                  "cls": "ListView",
+                                                  "scrollable": true,
+                                                  "children": [
+                                                   {
+                                                    "cls": "View",
+                                                    "children": [
+                                                     {
+                                                      "cls": "View",
+                                                      "desc": "광고 이미지 BEST 원가 33,440원 할인율 20% 할인된 가격 26,750원 오늘끝딜",
+                                                      "clickable": true,
+                                                      "children": [
+                                                       {
+                                                        "cls": "View",
+                                                        "children": [
+                                                         {
+                                                          "cls": "Image",
+                                                          "desc": "광고 이미지"
+                                                         },
+                                                         {
+                                                          "cls": "TextView",
+                                                          "text": "BEST"
+                                                         }
+                                                        ]
+                                                       },
+                                                       {
+                                                        "cls": "View",
+                                                        "text": "원가33,440원"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "할인율"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "20%"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "할인된 가격"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "26,750원"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "오늘끝딜"
+                                                       }
+                                                      ]
+                                                     }
+                                                    ]
+                                                   },
+                                                   {
+                                                    "cls": "View",
+                                                    "children": [
+                                                     {
+                                                      "cls": "View",
+                                                      "desc": "광고 이미지 원가 38,880원 할인율 46% 할인된 가격 20,900원",
+                                                      "clickable": true,
+                                                      "children": [
+                                                       {
+                                                        "cls": "View",
+                                                        "children": [
+                                                         {
+                                                          "cls": "Image",
+                                                          "desc": "광고 이미지"
+                                                         }
+                                                        ]
+                                                       },
+                                                       {
+                                                        "cls": "View",
+                                                        "text": "원가38,880원"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "할인율"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "46%"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "할인된 가격"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "20,900원"
+                                                       }
+                                                      ]
+                                                     }
+                                                    ]
+                                                   },
+                                                   {
+                                                    "cls": "View",
+                                                    "children": [
+                                                     {
+                                                      "cls": "View",
+                                                      "desc": "광고 이미지 원가 53,880원 할인율 44% 할인된 가격 29,900원",
+                                                      "clickable": true,
+                                                      "children": [
+                                                       {
+                                                        "cls": "View",
+                                                        "children": [
+                                                         {
+                                                          "cls": "Image",
+                                                          "desc": "광고 이미지"
+                                                         }
+                                                        ]
+                                                       },
+                                                       {
+                                                        "cls": "View",
+                                                        "text": "원가53,880원"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "할인율"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "44%"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "할인된 가격"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "29,900원"
+                                                       }
+                                                      ]
+                                                     }
+                                                    ]
+                                                   },
+                                                   {
+                                                    "cls": "View",
+                                                    "children": [
+                                                     {
+                                                      "cls": "View",
+                                                      "desc": "광고 이미지 BEST 원가 75,790원 할인율 43% 할인된 가격 42,900원 +세일",
+                                                      "clickable": true,
+                                                      "children": [
+                                                       {
+                                                        "cls": "View",
+                                                        "children": [
+                                                         {
+                                                          "cls": "Image",
+                                                          "desc": "광고 이미지"
+                                                         },
+                                                         {
+                                                          "cls": "TextView",
+                                                          "text": "BEST"
+                                                         }
+                                                        ]
+                                                       },
+                                                       {
+                                                        "cls": "View",
+                                                        "text": "원가75,790원"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "할인율"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "43%"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "할인된 가격"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "42,900원"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "+세일"
+                                                       }
+                                                      ]
+                                                     }
+                                                    ]
+                                                   },
+                                                   {
+                                                    "cls": "View",
+                                                    "children": [
+                                                     {
+                                                      "cls": "View",
+                                                      "desc": "광고 이미지 원가 31,920원 할인율 50% 할인된 가격 15,960원 슈퍼적립",
+                                                      "clickable": true,
+                                                      "children": [
+                                                       {
+                                                        "cls": "View",
+                                                        "children": [
+                                                         {
+                                                          "cls": "Image",
+                                                          "desc": "광고 이미지"
+                                                         }
+                                                        ]
+                                                       },
+                                                       {
+                                                        "cls": "View",
+                                                        "text": "원가31,920원"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "할인율"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "50%"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "할인된 가격"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "15,960원"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "슈퍼적립"
+                                                       }
+                                                      ]
+                                                     }
+                                                    ]
+                                                   },
+                                                   {
+                                                    "cls": "View",
+                                                    "children": [
+                                                     {
+                                                      "cls": "View",
+                                                      "desc": "광고 이미지 원가 41,880원 할인율 19% 할인된 가격 33,900원",
+                                                      "clickable": true,
+                                                      "children": [
+                                                       {
+                                                        "cls": "View",
+                                                        "children": [
+                                                         {
+                                                          "cls": "Image",
+                                                          "desc": "광고 이미지"
+                                                         }
+                                                        ]
+                                                       },
+                                                       {
+                                                        "cls": "View",
+                                                        "text": "원가41,880원"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "할인율"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "19%"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "할인된 가격"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "33,900원"
+                                                       }
+                                                      ]
+                                                     }
+                                                    ]
+                                                   },
+                                                   {
+                                                    "cls": "View",
+                                                    "children": [
+                                                     {
+                                                      "cls": "View",
+                                                      "desc": "광고 이미지 원가 61,880원 할인율 46% 할인된 가격 32,900원 +세일",
+                                                      "clickable": true,
+                                                      "children": [
+                                                       {
+                                                        "cls": "View",
+                                                        "children": [
+                                                         {
+                                                          "cls": "Image",
+                                                          "desc": "광고 이미지"
+                                                         }
+                                                        ]
+                                                       },
+                                                       {
+                                                        "cls": "View",
+                                                        "text": "원가61,880원"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "할인율"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "46%"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "할인된 가격"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "32,900원"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "+세일"
+                                                       }
+                                                      ]
+                                                     }
+                                                    ]
+                                                   },
+                                                   {
+                                                    "cls": "View",
+                                                    "children": [
+                                                     {
+                                                      "cls": "View",
+                                                      "desc": "광고 이미지 원가 53,320원 할인율 60% 할인된 가격 20,900원 +세일",
+                                                      "clickable": true,
+                                                      "children": [
+                                                       {
+                                                        "cls": "View",
+                                                        "children": [
+                                                         {
+                                                          "cls": "Image",
+                                                          "desc": "광고 이미지"
+                                                         }
+                                                        ]
+                                                       },
+                                                       {
+                                                        "cls": "View",
+                                                        "text": "원가53,320원"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "할인율"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "60%"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "할인된 가격"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "20,900원"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "+세일"
+                                                       }
+                                                      ]
+                                                     }
+                                                    ]
+                                                   },
+                                                   {
+                                                    "cls": "View",
+                                                    "children": [
+                                                     {
+                                                      "cls": "View",
+                                                      "desc": "광고 이미지 원가 44,900원 할인율 24% 할인된 가격 33,900원",
+                                                      "clickable": true,
+                                                      "children": [
+                                                       {
+                                                        "cls": "View",
+                                                        "children": [
+                                                         {
+                                                          "cls": "Image",
+                                                          "desc": "광고 이미지"
+                                                         }
+                                                        ]
+                                                       },
+                                                       {
+                                                        "cls": "View",
+                                                        "text": "원가44,900원"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "할인율"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "24%"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "할인된 가격"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "33,900원"
+                                                       }
+                                                      ]
+                                                     }
+                                                    ]
+                                                   },
+                                                   {
+                                                    "cls": "View",
+                                                    "children": [
+                                                     {
+                                                      "cls": "View",
+                                                      "desc": "광고 이미지 원가 99,000원 할인율 52% 할인된 가격 46,900원",
+                                                      "clickable": true,
+                                                      "children": [
+                                                       {
+                                                        "cls": "View",
+                                                        "children": [
+                                                         {
+                                                          "cls": "Image",
+                                                          "desc": "광고 이미지"
+                                                         }
+                                                        ]
+                                                       },
+                                                       {
+                                                        "cls": "View",
+                                                        "text": "원가99,000원"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "할인율"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "52%"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "할인된 가격"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "46,900원"
+                                                       }
+                                                      ]
+                                                     }
+                                                    ]
+                                                   },
+                                                   {
+                                                    "cls": "View",
+                                                    "children": [
+                                                     {
+                                                      "cls": "View",
+                                                      "desc": "광고 이미지 원가 34,440원 할인율 15% 할인된 가격 29,240원",
+                                                      "clickable": true,
+                                                      "children": [
+                                                       {
+                                                        "cls": "View",
+                                                        "children": [
+                                                         {
+                                                          "cls": "Image",
+                                                          "desc": "광고 이미지"
+                                                         }
+                                                        ]
+                                                       },
+                                                       {
+                                                        "cls": "View",
+                                                        "text": "원가34,440원"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "할인율"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "15%"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "할인된 가격"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "29,240원"
+                                                       }
+                                                      ]
+                                                     }
+                                                    ]
+                                                   },
+                                                   {
+                                                    "cls": "View",
+                                                    "children": [
+                                                     {
+                                                      "cls": "View",
+                                                      "desc": "광고 이미지 원가 28,440원 할인율 29% 할인된 가격 20,020원",
+                                                      "clickable": true,
+                                                      "children": [
+                                                       {
+                                                        "cls": "View",
+                                                        "children": [
+                                                         {
+                                                          "cls": "Image",
+                                                          "desc": "광고 이미지"
+                                                         }
+                                                        ]
+                                                       },
+                                                       {
+                                                        "cls": "View",
+                                                        "text": "원가28,440원"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "할인율"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "29%"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "할인된 가격"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "20,020원"
+                                                       }
+                                                      ]
+                                                     }
+                                                    ]
+                                                   },
+                                                   {
+                                                    "cls": "View",
+                                                    "children": [
+                                                     {
+                                                      "cls": "View",
+                                                      "desc": "광고 이미지 원가 99,000원 할인율 51% 할인된 가격 47,900원",
+                                                      "clickable": true,
+                                                      "children": [
+                                                       {
+                                                        "cls": "View",
+                                                        "children": [
+                                                         {
+                                                          "cls": "Image",
+                                                          "desc": "광고 이미지"
+                                                         }
+                                                        ]
+                                                       },
+                                                       {
+                                                        "cls": "View",
+                                                        "text": "원가99,000원"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "할인율"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "51%"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "할인된 가격"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "47,900원"
+                                                       }
+                                                      ]
+                                                     }
+                                                    ]
+                                                   },
+                                                   {
+                                                    "cls": "View",
+                                                    "children": [
+                                                     {
+                                                      "cls": "View",
+                                                      "desc": "광고 이미지 원가 54,900원 할인율 36% 할인된 가격 34,900원 +세일",
+                                                      "clickable": true,
+                                                      "children": [
+                                                       {
+                                                        "cls": "View",
+                                                        "children": [
+                                                         {
+                                                          "cls": "Image",
+                                                          "desc": "광고 이미지"
+                                                         }
+                                                        ]
+                                                       },
+                                                       {
+                                                        "cls": "View",
+                                                        "text": "원가54,900원"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "할인율"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "36%"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "할인된 가격"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "34,900원"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "+세일"
+                                                       }
+                                                      ]
+                                                     }
+                                                    ]
+                                                   },
+                                                   {
+                                                    "cls": "View",
+                                                    "children": [
+                                                     {
+                                                      "cls": "View",
+                                                      "desc": "광고 이미지 원가 39,840원 할인율 36% 할인된 가격 25,200원",
+                                                      "clickable": true,
+                                                      "children": [
+                                                       {
+                                                        "cls": "View",
+                                                        "children": [
+                                                         {
+                                                          "cls": "Image",
+                                                          "desc": "광고 이미지"
+                                                         }
+                                                        ]
+                                                       },
+                                                       {
+                                                        "cls": "View",
+                                                        "text": "원가39,840원"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "할인율"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "36%"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "할인된 가격"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "25,200원"
+                                                       }
+                                                      ]
+                                                     }
+                                                    ]
+                                                   },
+                                                   {
+                                                    "cls": "View",
+                                                    "children": [
+                                                     {
+                                                      "cls": "View",
+                                                      "desc": "광고 이미지 원가 59,880원 할인율 50% 할인된 가격 29,940원 +세일",
+                                                      "clickable": true,
+                                                      "children": [
+                                                       {
+                                                        "cls": "View",
+                                                        "children": [
+                                                         {
+                                                          "cls": "Image",
+                                                          "desc": "광고 이미지"
+                                                         }
+                                                        ]
+                                                       },
+                                                       {
+                                                        "cls": "View",
+                                                        "text": "원가59,880원"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "할인율"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "50%"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "할인된 가격"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "29,940원"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "+세일"
+                                                       }
+                                                      ]
+                                                     }
+                                                    ]
+                                                   },
+                                                   {
+                                                    "cls": "View",
+                                                    "children": [
+                                                     {
+                                                      "cls": "View",
+                                                      "desc": "광고 이미지 원가 38,640원 할인율 45% 할인된 가격 20,900원",
+                                                      "clickable": true,
+                                                      "children": [
+                                                       {
+                                                        "cls": "View",
+                                                        "children": [
+                                                         {
+                                                          "cls": "Image",
+                                                          "desc": "광고 이미지"
+                                                         }
+                                                        ]
+                                                       },
+                                                       {
+                                                        "cls": "View",
+                                                        "text": "원가38,640원"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "할인율"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "45%"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "할인된 가격"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "20,900원"
+                                                       }
+                                                      ]
+                                                     }
+                                                    ]
+                                                   },
+                                                   {
+                                                    "cls": "View",
+                                                    "children": [
+                                                     {
+                                                      "cls": "View",
+                                                      "desc": "광고 이미지 원가 44,160원 할인율 39% 할인된 가격 26,900원 +세일",
+                                                      "clickable": true,
+                                                      "children": [
+                                                       {
+                                                        "cls": "View",
+                                                        "children": [
+                                                         {
+                                                          "cls": "Image",
+                                                          "desc": "광고 이미지"
+                                                         }
+                                                        ]
+                                                       },
+                                                       {
+                                                        "cls": "View",
+                                                        "text": "원가44,160원"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "할인율"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "39%"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "할인된 가격"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "26,900원"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "+세일"
+                                                       }
+                                                      ]
+                                                     }
+                                                    ]
+                                                   },
+                                                   {
+                                                    "cls": "View",
+                                                    "children": [
+                                                     {
+                                                      "cls": "View",
+                                                      "desc": "광고 이미지 원가 21,920원 할인율 50% 할인된 가격 10,960원 배송비 3,500원 슈퍼적립",
+                                                      "clickable": true,
+                                                      "children": [
+                                                       {
+                                                        "cls": "View",
+                                                        "children": [
+                                                         {
+                                                          "cls": "Image",
+                                                          "desc": "광고 이미지"
+                                                         }
+                                                        ]
+                                                       },
+                                                       {
+                                                        "cls": "View",
+                                                        "text": "원가21,920원"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "할인율"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "50%"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "할인된 가격"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "10,960원"
+                                                       },
+                                                       {
+                                                        "cls": "Image",
+                                                        "desc": "배송비"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "3,500원"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "슈퍼적립"
+                                                       }
+                                                      ]
+                                                     }
+                                                    ]
+                                                   },
+                                                   {
+                                                    "cls": "View",
+                                                    "children": [
+                                                     {
+                                                      "cls": "View",
+                                                      "desc": "광고 이미지 원가 62,400원 할인율 42% 할인된 가격 35,900원 슈퍼적립",
+                                                      "clickable": true,
+                                                      "children": [
+                                                       {
+                                                        "cls": "View",
+                                                        "children": [
+                                                         {
+                                                          "cls": "Image",
+                                                          "desc": "광고 이미지"
+                                                         }
+                                                        ]
+                                                       },
+                                                       {
+                                                        "cls": "View",
+                                                        "text": "원가62,400원"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "할인율"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "42%"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "할인된 가격"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "35,900원"
+                                                       },
+                                                       {
+                                                        "cls": "TextView",
+                                                        "text": "슈퍼적립"
+                                                       }
+                                                      ]
+                                                     }
+                                                    ]
+                                                   }
+                                                  ]
+                                                 },
+                                                 {
+                                                  "cls": "View",
+                                                  "children": [
+                                                   {
+                                                    "cls": "Button",
+                                                    "text": "광고 옵션",
+                                                    "clickable": true
+                                                   }
+                                                  ]
+                                                 }
+                                                ]
+                                               }
+                                              ]
+                                             }
+                                            ]
+                                           }
+                                          ]
+                                         }
+                                        ]
+                                       }
+                                      ]
+                                     }
+                                    ]
+                                   }
+                                  ]
+                                 }
+                                ]
+                               },
+                               {
+                                "cls": "View",
+                                "children": [
+                                 {
+                                  "cls": "ListView",
+                                  "children": [
+                                   {
+                                    "cls": "View",
+                                    "children": [
+                                     {
+                                      "cls": "View",
+                                      "desc": "로그아웃",
+                                      "clickable": true,
+                                      "children": [
+                                       {
+                                        "cls": "TextView",
+                                        "text": "로그아웃"
+                                       }
+                                      ]
+                                     },
+                                     {
+                                      "cls": "TextView"
+                                     }
+                                    ]
+                                   },
+                                   {
+                                    "cls": "View",
+                                    "children": [
+                                     {
+                                      "cls": "View",
+                                      "desc": "전체서비스",
+                                      "clickable": true,
+                                      "children": [
+                                       {
+                                        "cls": "TextView",
+                                        "text": "전체서비스"
+                                       }
+                                      ]
+                                     },
+                                     {
+                                      "cls": "TextView"
+                                     }
+                                    ]
+                                   },
+                                   {
+                                    "cls": "View",
+                                    "children": [
+                                     {
+                                      "cls": "View",
+                                      "desc": "쇼핑&페이 고객센터",
+                                      "clickable": true,
+                                      "children": [
+                                       {
+                                        "cls": "TextView",
+                                        "text": "쇼핑&페이 고객센터"
+                                       }
+                                      ]
+                                     },
+                                     {
+                                      "cls": "TextView"
+                                     }
+                                    ]
+                                   },
+                                   {
+                                    "cls": "View",
+                                    "children": [
+                                     {
+                                      "cls": "View",
+                                      "desc": "약관 및 정책",
+                                      "clickable": true,
+                                      "children": [
+                                       {
+                                        "cls": "TextView",
+                                        "text": "약관 및 정책"
+                                       }
+                                      ]
+                                     },
+                                     {
+                                      "cls": "TextView"
+                                     }
+                                    ]
+                                   },
+                                   {
+                                    "cls": "View",
+                                    "children": [
+                                     {
+                                      "cls": "View",
+                                      "desc": "개인정보 처리방침",
+                                      "clickable": true,
+                                      "children": [
+                                       {
+                                        "cls": "TextView",
+                                        "text": "개인정보 처리방침"
+                                       }
+                                      ]
+                                     },
+                                     {
+                                      "cls": "TextView"
+                                     }
+                                    ]
+                                   },
+                                   {
+                                    "cls": "View",
+                                    "children": [
+                                     {
+                                      "cls": "View",
+                                      "desc": "네이버페이 광고&포인트",
+                                      "clickable": true,
+                                      "children": [
+                                       {
+                                        "cls": "TextView",
+                                        "text": "네이버페이 광고&포인트"
+                                       }
+                                      ]
+                                     }
+                                    ]
+                                   }
+                                  ]
+                                 },
+                                 {
+                                  "cls": "TextView",
+                                  "text": "네이버파이낸셜㈜은 전자결제서비스제공자 및 통신판매중개자이며 통신판매의 당사자가 아닙니다. 상품, 상품정보 및 거래에 관한 의무와 책임은 판매자에게 있습니다."
+                                 },
+                                 {
+                                  "cls": "View",
+                                  "children": [
+                                   {
+                                    "cls": "Button",
+                                    "text": "네이버파이낸셜㈜ 사업자 정보 펼치기",
+                                    "clickable": true
+                                   }
+                                  ]
+                                 }
+                                ]
+                               }
+                              ]
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "TextView",
+                            "id": "portal__modal"
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "View",
+                              "text": "네이버페이",
+                              "id": "__next-route-announcer__"
+                             }
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "cls": "RecyclerView",
+                "id": "com.naverfin.payapp:id/toastRecyclerView"
+               },
+               {
+                "cls": "ViewGroup",
+                "id": "com.naverfin.payapp:id/navigationBar",
+                "children": [
+                 {
+                  "cls": "ViewGroup",
+                  "id": "com.naverfin.payapp:id/navigationBarContainer",
+                  "children": [
+                   {
+                    "cls": "ImageButton",
+                    "id": "com.naverfin.payapp:id/home",
+                    "clickable": true
+                   },
+                   {
+                    "cls": "ImageButton",
+                    "id": "com.naverfin.payapp:id/backward",
+                    "clickable": true
+                   },
+                   {
+                    "cls": "ImageButton",
+                    "id": "com.naverfin.payapp:id/forward",
+                    "clickable": true
+                   },
+                   {
+                    "cls": "ImageButton",
+                    "id": "com.naverfin.payapp:id/reload",
+                    "clickable": true
+                   }
+                  ]
+                 },
+                 {
+                  "cls": "View",
+                  "id": "com.naverfin.payapp:id/upperLine"
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "cls": "View",
+              "id": "com.naverfin.payapp:id/navBar"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

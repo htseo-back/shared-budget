@@ -1,0 +1,379 @@
+{
+ "package": "com.sampleapp",
+ "screen": "detail",
+ "note": "배민 '주문상세' 웹 화면 구조를 따라 만든 가짜 예시입니다. 메뉴 한 줄은 '이름가격:  (단가)합계원수량개'로 한 글자 칸에 붙어 나옵니다. 결제 정보에는 '총 할인받은 금액' 아래에 할인 항목이 하나씩 나오고, 결제금액 뒤의 '배달팁 0원!·할인' 요약은 읽지 않습니다. 배달 정보의 전화번호·주소는 지어낸 값이며 읽으면 안 됩니다.",
+ "root": {
+  "cls": "FrameLayout",
+  "children": [
+   {
+    "cls": "WebView",
+    "children": [
+     {
+      "cls": "WebView",
+      "scrollable": true,
+      "children": [
+       {
+        "cls": "View",
+        "children": [
+         {
+          "cls": "View",
+          "children": [
+           {
+            "cls": "Button",
+            "desc": "뒤로",
+            "clickable": true
+           },
+           {
+            "cls": "TextView",
+            "text": "주문상세"
+           },
+           {
+            "cls": "View",
+            "children": [
+             {
+              "cls": "Button",
+              "desc": "장바구니로 이동",
+              "clickable": true
+             },
+             {
+              "cls": "View",
+              "children": [
+               {
+                "cls": "TextView",
+                "text": "1"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "cls": "View",
+          "children": [
+           {
+            "cls": "View",
+            "children": [
+             {
+              "cls": "TextView",
+              "text": "배달이 완료됐어요"
+             },
+             {
+              "cls": "TextView",
+              "text": "알뜰배달"
+             },
+             {
+              "cls": "TextView",
+              "text": "주문일시 2026년 1월 10일 오후 12:05"
+             },
+             {
+              "cls": "TextView",
+              "text": "주문번호 T1TEST000001"
+             },
+             {
+              "cls": "View",
+              "children": [
+               {
+                "cls": "TextView",
+                "text": "테스트 덮밥집"
+               }
+              ]
+             },
+             {
+              "cls": "Button",
+              "desc": "찜",
+              "clickable": true
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "cls": "View",
+          "children": [
+           {
+            "cls": "Button",
+            "text": "문의하기",
+            "clickable": true
+           }
+          ]
+         },
+         {
+          "cls": "View",
+          "children": [
+           {
+            "cls": "View",
+            "children": [
+             {
+              "cls": "View",
+              "text": "주문 메뉴",
+              "clickable": true
+             }
+            ]
+           },
+           {
+            "cls": "View",
+            "children": [
+             {
+              "cls": "View",
+              "text": "결제 정보",
+              "clickable": true
+             }
+            ]
+           },
+           {
+            "cls": "View",
+            "children": [
+             {
+              "cls": "View",
+              "text": "배달 정보",
+              "clickable": true
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "cls": "View",
+          "children": [
+           {
+            "cls": "TextView",
+            "text": "주문 메뉴"
+           },
+           {
+            "cls": "View",
+            "children": [
+             {
+              "cls": "ListView",
+              "children": [
+               {
+                "cls": "View",
+                "children": [
+                 {
+                  "cls": "TextView",
+                  "text": "차슈 덮밥가격:  (11,900원)11,900원1개"
+                 }
+                ]
+               },
+               {
+                "cls": "View",
+                "children": [
+                 {
+                  "cls": "TextView",
+                  "text": "계란 추가가격:  (1,500원)3,000원2개"
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "cls": "Button",
+              "text": "리뷰 쓰고 1,000원 할인 받기 (D-2)",
+              "clickable": true
+             },
+             {
+              "cls": "Button",
+              "text": "같은 메뉴 담기",
+              "clickable": true
+             },
+             {
+              "cls": "Button",
+              "text": "바로 주문",
+              "clickable": true
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "cls": "View",
+          "children": [
+           {
+            "cls": "TextView",
+            "text": "결제 정보"
+           },
+           {
+            "cls": "View",
+            "children": [
+             {
+              "cls": "ListView",
+              "children": [
+               {
+                "cls": "View",
+                "text": "메뉴금액"
+               },
+               {
+                "cls": "View",
+                "text": "14,900원"
+               },
+               {
+                "cls": "View",
+                "text": "배달팁"
+               },
+               {
+                "cls": "View",
+                "text": "3,000원"
+               }
+              ]
+             },
+             {
+              "cls": "ListView",
+              "children": [
+               {
+                "cls": "View",
+                "text": "총 할인받은 금액",
+                "children": [
+                 {
+                  "cls": "Button",
+                  "text": "총 할인받은 금액",
+                  "clickable": true
+                 }
+                ]
+               },
+               {
+                "cls": "View",
+                "text": "-8,100원"
+               },
+               {
+                "cls": "View",
+                "text": "배민클럽 할인"
+               },
+               {
+                "cls": "View",
+                "text": "-3,000원"
+               },
+               {
+                "cls": "View",
+                "text": "즉시할인"
+               },
+               {
+                "cls": "View",
+                "text": "-4,000원"
+               },
+               {
+                "cls": "View",
+                "text": "쿠폰할인"
+               },
+               {
+                "cls": "View",
+                "text": "-1,100원"
+               }
+              ]
+             },
+             {
+              "cls": "TextView",
+              "text": "결제금액"
+             },
+             {
+              "cls": "TextView",
+              "text": "9,800원"
+             },
+             {
+              "cls": "TextView",
+              "text": "배달팁 0원!"
+             },
+             {
+              "cls": "TextView",
+              "text": "배민클럽 포함"
+             },
+             {
+              "cls": "TextView",
+              "text": " "
+             },
+             {
+              "cls": "TextView",
+              "text": "8,100원"
+             },
+             {
+              "cls": "TextView",
+              "text": " 할인"
+             },
+             {
+              "cls": "TextView",
+              "text": "결제방법"
+             },
+             {
+              "cls": "TextView",
+              "text": "신용/체크카드"
+             },
+             {
+              "cls": "TextView",
+              "text": "테스트카드"
+             }
+            ]
+           },
+           {
+            "cls": "Button",
+            "text": "카드영수증",
+            "clickable": true
+           }
+          ]
+         },
+         {
+          "cls": "View",
+          "children": [
+           {
+            "cls": "TextView",
+            "text": "배달 정보"
+           },
+           {
+            "cls": "View",
+            "text": "전화번호050-****-**** (안심번호)\n010-0000-0000배달 주소테스트시 시험구 예시로 1 101호\n라이더님께문 앞에 두고 벨 눌러주세요."
+           }
+          ]
+         },
+         {
+          "cls": "View",
+          "children": [
+           {
+            "cls": "Button",
+            "text": "주문내역 삭제",
+            "clickable": true
+           }
+          ]
+         },
+         {
+          "cls": "TextView",
+          "text": "주문하신 가게에서는 중개이용료와 결제정산수수료, 배달비를 부담합니다."
+         },
+         {
+          "cls": "View",
+          "children": [
+           {
+            "cls": "TextView",
+            "text": "고객센터(대표)"
+           },
+           {
+            "cls": "TextView",
+            "text": "0000-0000"
+           },
+           {
+            "cls": "TextView",
+            "text": "24시간 운영, 연중무휴"
+           },
+           {
+            "cls": "Button",
+            "text": "ARS 번호 안내",
+            "clickable": true
+           }
+          ]
+         },
+         {
+          "cls": "View",
+          "children": [
+           {
+            "cls": "Button",
+            "text": "문의하기",
+            "clickable": true
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

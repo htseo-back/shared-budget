@@ -1,0 +1,275 @@
+{
+ "package": "com.coupang.mobile.eats",
+ "screen": "detail",
+ "note": "쿠팡이츠 '영수증' 창 구조를 따라 만든 가짜 예시입니다. 가게(storeName)·주문번호(pickupId, 짧은 번호)·시각(createdTime)·메뉴(menuName/menuPrice, 옵션 optionName/optionPrice)·금액 줄(title/content)이 화면 id로 나뉩니다. 'OO 카드 결제'가 실제 카드 결제 금액이고, '쿠팡캐시 결제'는 카드 밖에서 낸 돈입니다. 배달주소·카드번호 줄은 지어낸 값이며 읽으면 안 됩니다.",
+ "root": {
+  "cls": "FrameLayout",
+  "children": [
+   {
+    "cls": "FrameLayout",
+    "id": "com.coupang.mobile.eats:id/receiptContainer",
+    "children": [
+     {
+      "cls": "LinearLayout",
+      "id": "com.coupang.mobile.eats:id/order_history_receipt_content",
+      "children": [
+       {
+        "cls": "ViewGroup",
+        "id": "com.coupang.mobile.eats:id/titleContainer",
+        "children": [
+         {
+          "cls": "ImageView",
+          "desc": "닫기",
+          "id": "com.coupang.mobile.eats:id/closeButton",
+          "clickable": true
+         },
+         {
+          "cls": "TextView",
+          "text": "영수증"
+         }
+        ]
+       },
+       {
+        "cls": "ScrollView",
+        "id": "com.coupang.mobile.eats:id/contentContainer",
+        "scrollable": true,
+        "children": [
+         {
+          "cls": "ViewGroup",
+          "children": [
+           {
+            "cls": "ViewGroup",
+            "id": "com.coupang.mobile.eats:id/storeInfoContainer",
+            "children": [
+             {
+              "cls": "TextView",
+              "text": "시험 치킨 역삼점",
+              "id": "com.coupang.mobile.eats:id/storeName"
+             },
+             {
+              "cls": "TextView",
+              "text": "주문번호: 0A12B3",
+              "id": "com.coupang.mobile.eats:id/pickupId"
+             },
+             {
+              "cls": "TextView",
+              "text": "2026-01-10 19:19",
+              "id": "com.coupang.mobile.eats:id/createdTime"
+             }
+            ]
+           },
+           {
+            "cls": "LinearLayout",
+            "id": "com.coupang.mobile.eats:id/menuContainer",
+            "children": [
+             {
+              "cls": "ViewGroup",
+              "children": [
+               {
+                "cls": "TextView",
+                "text": "마늘 치킨 세트",
+                "id": "com.coupang.mobile.eats:id/menuName"
+               },
+               {
+                "cls": "TextView",
+                "text": "27,000원",
+                "id": "com.coupang.mobile.eats:id/menuPrice"
+               },
+               {
+                "cls": "LinearLayout",
+                "id": "com.coupang.mobile.eats:id/optionContainer",
+                "children": [
+                 {
+                  "cls": "ViewGroup",
+                  "children": [
+                   {
+                    "cls": "TextView",
+                    "text": "순살 선택 (마늘)",
+                    "id": "com.coupang.mobile.eats:id/optionName"
+                   },
+                   {
+                    "cls": "TextView",
+                    "text": "0원",
+                    "id": "com.coupang.mobile.eats:id/optionPrice"
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "cls": "ViewGroup",
+              "children": [
+               {
+                "cls": "TextView",
+                "text": "치즈볼 (5개)",
+                "id": "com.coupang.mobile.eats:id/menuName"
+               },
+               {
+                "cls": "TextView",
+                "text": "3,000원",
+                "id": "com.coupang.mobile.eats:id/menuPrice"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "cls": "RecyclerView",
+            "id": "com.coupang.mobile.eats:id/footerContainer",
+            "children": [
+             {
+              "cls": "ViewGroup",
+              "children": [
+               {
+                "cls": "TextView",
+                "text": "주문금액",
+                "id": "com.coupang.mobile.eats:id/title"
+               },
+               {
+                "cls": "TextView",
+                "text": "30,000원",
+                "id": "com.coupang.mobile.eats:id/content"
+               }
+              ]
+             },
+             {
+              "cls": "ViewGroup",
+              "children": [
+               {
+                "cls": "TextView",
+                "text": "배달비",
+                "id": "com.coupang.mobile.eats:id/title"
+               },
+               {
+                "cls": "TextView",
+                "text": "0원",
+                "id": "com.coupang.mobile.eats:id/content"
+               }
+              ]
+             },
+             {
+              "cls": "ViewGroup",
+              "children": [
+               {
+                "cls": "TextView",
+                "text": "메뉴할인",
+                "id": "com.coupang.mobile.eats:id/title"
+               },
+               {
+                "cls": "TextView",
+                "text": "-2,700원",
+                "id": "com.coupang.mobile.eats:id/content"
+               }
+              ]
+             },
+             {
+              "cls": "ViewGroup",
+              "children": [
+               {
+                "cls": "TextView",
+                "text": "할인금액",
+                "id": "com.coupang.mobile.eats:id/title"
+               },
+               {
+                "cls": "TextView",
+                "text": "-5,000원",
+                "id": "com.coupang.mobile.eats:id/content"
+               }
+              ]
+             },
+             {
+              "cls": "ViewGroup",
+              "children": [
+               {
+                "cls": "TextView",
+                "text": "테스트 카드(KB) 결제",
+                "id": "com.coupang.mobile.eats:id/title"
+               },
+               {
+                "cls": "TextView",
+                "text": "21,860원",
+                "id": "com.coupang.mobile.eats:id/content"
+               }
+              ]
+             },
+             {
+              "cls": "ViewGroup",
+              "children": [
+               {
+                "cls": "TextView",
+                "text": "쿠팡캐시 결제",
+                "id": "com.coupang.mobile.eats:id/title"
+               },
+               {
+                "cls": "TextView",
+                "text": "440원",
+                "id": "com.coupang.mobile.eats:id/content"
+               }
+              ]
+             },
+             {
+              "cls": "ViewGroup",
+              "children": [
+               {
+                "cls": "TextView",
+                "text": "총 결제금액",
+                "id": "com.coupang.mobile.eats:id/title"
+               },
+               {
+                "cls": "TextView",
+                "text": "22,300원",
+                "id": "com.coupang.mobile.eats:id/content"
+               }
+              ]
+             },
+             {
+              "cls": "ViewGroup",
+              "children": [
+               {
+                "cls": "TextView",
+                "text": "(배달주소) 테스트시 시험구 예시로** ****호",
+                "id": "com.coupang.mobile.eats:id/content"
+               }
+              ]
+             },
+             {
+              "cls": "ViewGroup",
+              "children": [
+               {
+                "cls": "TextView",
+                "text": "테스트 카드(KB) 000000******000* 결제완료",
+                "id": "com.coupang.mobile.eats:id/content"
+               }
+              ]
+             },
+             {
+              "cls": "ViewGroup",
+              "children": [
+               {
+                "cls": "TextView",
+                "text": "주문하신 상점에서는 중개이용료와 결제수수료, 배달비를 부담하고 있습니다.",
+                "id": "com.coupang.mobile.eats:id/content"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "cls": "TextView",
+            "text": "주문내역 삭제",
+            "id": "com.coupang.mobile.eats:id/buttonRemoveThisOrder",
+            "clickable": true
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

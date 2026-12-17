@@ -45,8 +45,9 @@ const ui = createUI(document.getElementById('app'), handlers);
 | `updateTransaction` | `(id, { amount, merchant, category, payerId, paidOn })` | 없음 |
 | `deleteTransaction` | `(id)` | 없음 |
 | `saveSettings` | `{ totalBudget, groceryBudget, monthStartDay }` | 없음 |
-| `createDeviceCode` | `{ label }` | `string` 연결 코드 (한 번만 보여 줌) |
+| `createDeviceCode` | `{ label, kind }` — `kind`: `'card'`(갤럭시 카드 알림, 기본) 또는 `'collector'`(품목 수집 폰) | `string` 연결 코드 (한 번만 보여 줌) |
 | `revokeDevice` | `(id)` | 없음 |
+| `dismissReceipt` | `(transactionId)` 그 결제에 붙은 품목 지우기. 결제는 남고 수집 폰이 다시 가져오지 않음 | 없음 |
 | `changeMonth` | `(offset)` -1 이전 기간 / +1 다음 기간 / 0 이번 기간 | 없음 (끝나면 main.js가 `ui.render` 다시 부름) |
 | `refresh` | 없음 | 없음 |
 
@@ -93,7 +94,35 @@ const ui = createUI(document.getElementById('app'), handlers);
     createdAt,                         // ISO 문자열
   }],
   settings: { totalBudget, groceryBudget, monthStartDay },
-  devices: [{ id, label, memberId, createdAt, lastUsedAt, revoked }],
+  devices: [{
+    id, label, memberId, createdAt, lastUsedAt, revoked,
+    kind,                              // 'card'(갤럭시 내 자산 앱) | 'collector'(수집 폰 수집기)
+    status,                            // collector만. 수집 폰이 보낸 JSON 그대로 (아래), 없으면 null
+    statusAt,                          // ISO 문자열 또는 null
+  }],
+  receipts: {                          // 이 기간 결제 중 품목이 붙은 것만. 결제 id → 품목. 지운 품목은 빠짐
+    [transactionId]: {
+      source,                          // 'lottemart' | 'coupang' | 'naverpay' | '11st' | 'gmarket' | 'auction' | 'baemin' | 'coupangeats'
+      storeLabel,                      // 영수증·주문에 적힌 판매처 (예: '롯데마트 테스트점')
+      purchasedAt,                     // ISO 문자열, 영수증·주문에 적힌 결제 시각
+      itemsTotal, discountTotal, deliveryFee, adjustTotal, paidAmount, // 원 단위 정수, discountTotal은 양수
+      lines: [{ lineNo, kind, name, unitPrice, quantity, amount, appliesTo }], // lineNo 순
+      // kind: 'item' | 'discount'(amount 음수) | 'delivery' | 'adjust'. appliesTo: 할인이 붙은 품목의 lineNo 또는 null
+    },
+  },
+}
+```
+
+수집 폰 `status` 모양 (수집 폰이 보낸 키 그대로, snake_case):
+
+```js
+{
+  app_version, pending, unreadable,   // 품목 기다리는 결제 수, 못 읽고 포기한 결제 수
+  screen_locked,                      // true면 화면 잠금(PIN·패턴 등) 때문에 쇼핑 앱을 열지 못함. 웹앱이 경고를 띄운다. 없거나 false면 정상
+  stores: {
+    lottemart: { enabled, state, last_ok_at, note },
+    // state: 'ok' | 'login_required' | 'blocked' | 'layout_changed' | 'not_ready' | 'disabled'
+  },
 }
 ```
 
@@ -149,3 +178,119 @@ Content-Type: application/json
 - `p_amount`는 항상 양수. `p_cancel=true`면 음수로 저장.
 - 응답 200: `{"status":"added"|"duplicate","id":"..."}`.
 - 토큰이 틀리거나 끊긴 기기면 오류(HTTP 4xx), 메시지 `invalid device code`.
+
+## 5. 규칙으로 공동/개인 나누기 (2026-12-15 추가)
+
+설계: AI-Shared `projects/shared-budget/guides/2026-12-15-shared-rules-plan.html`.
+공동생활비 전용 카드는 없다. 내 자산 앱(갤럭시)이 결제마다 규칙으로 공동/개인을 나누고 **공동만** `ingest_card_payment`로 보낸다.
+개인 결제의 금액·가게는 장부로 보내지 않는다.
+
+### 새 표
+
+- `transfers(id uuid pk, sent_on date, amount int > 0, from_member → members, to_member → members, memo text ≤ 100, created_by, created_at)`
+  - 짝꿍이 나에게 보낸 돈 같은 두 사람 사이 송금. `from_member <> to_member`.
+  - RLS: 명단 사용자만 읽기·추가·지우기(수정 없음). `supabase_realtime`에 넣는다.
+- `work_days(work_date date pk, kind text, start_at timestamptz null, end_at timestamptz null, leaves jsonb not null default '[]', read_at timestamptz, device_id → devices)`
+  - `kind`: `'office'`(출근) | `'remote'`(재택근무) | `'in_progress'`(오늘 근무 중, 퇴근 시각 미정) | `'none'`(근무 내역 없음)
+  - `leaves`: 내 휴가 목록. `[{ "all_day": true }]` 또는 `[{ "start": ISO, "end": ISO }]`, 최대 5개
+  - `start_at`/`end_at`: `office`·`remote`는 둘 다 있음(end > start). `in_progress`는 `start_at`만. `none`은 둘 다 null.
+  - RLS를 켜고 `authenticated`·`anon`에 아무 권한도 주지 않는다. 아래 기기 함수로만 읽고 쓴다. **웹앱에서는 보이지 않는다.**
+- `devices.status` (kind='card'): 내 자산 앱이 보낸 `{ "app_version": "...", "pending_review": 3 }`. 확인 안 한 결제 **건수만**.
+
+### 새 함수(RPC) — 모두 `security definer`, 토큰은 sha256으로 확인
+
+| 이름 | 부르는 쪽 | 하는 일 | 응답 |
+|---|---|---|---|
+| `withdraw_card_payment(p_token text, p_external_id text)` | 내 자산 앱 (kind='card') | 그 기기가 보낸 `source='auto'` 결제 중 `external_id`가 같은 것을 지운다(품목도 함께 지워짐) | `{"status":"removed"\|"missing"}` |
+| `card_report_status(p_token text, p_status jsonb)` | 내 자산 앱 (kind='card') | `devices.status`, `status_at` 갱신. 키는 `app_version`(문자열 ≤ 40), `pending_review`(0~999 정수)만 허용 | `{"status":"ok"}` |
+| `card_work_days(p_token text, p_from date)` | 내 자산 앱 (kind='card') | `p_from`(오늘-45일보다 이르면 오늘-45일로) ~ 오늘의 `work_days` | `[{work_date, kind, start_at, end_at, leaves, read_at}]` |
+| `collector_put_work_days(p_token text, p_days jsonb)` | 수집 폰 (kind='collector') | 날짜별로 덮어쓰기. 한 번에 40일까지, 날짜는 오늘-45일 ~ 오늘(서울). 위 `kind`·시각 규칙에 안 맞으면 그 줄만 건너뜀 | `{"status":"ok","saved":n,"skipped":m}` |
+
+### 웹앱 추가 (main.js·budget.js·api.js는 Codex, ui.js는 Claude)
+
+- handlers 추가
+  - `addTransfer({ amount, fromMemberId, toMemberId, sentOn, memo })` — `sentOn` `'YYYY-MM-DD'`, `memo` 없으면 `''`
+  - `deleteTransfer(id)`
+- view 추가
+  - `transfers: [{ id, sentOn, amount, fromMemberId, toMemberId, memo, createdAt }]` — 이 기간 것만, 최신 순
+  - `summary.byMember: [{ memberId, spent, paid, sent, received }]`
+    - `paid` = 그 사람이 낸 결제 합(지금의 spent와 같은 계산), `sent` = 그 사람이 보낸 돈, `received` = 받은 돈
+    - `spent` = `paid + sent - received` (실제로 부담한 돈). 분담 막대는 이 값을 쓴다
+  - `pendingReview`: 끊기지 않은 card 기기들의 `status.pending_review` 합. 아는 값이 없으면 `null`
+
+## 6. 내 자산 앱 안쪽 약속 (2026-12-15 추가, 안드로이드 앱만)
+
+코드 위치: `/Users/taxioo/Documents/project/asset-manager` (git 아님). 담당: `android/**/*.kt`·시험은 Codex, `static/app.js`·`static/style.css`의 공동생활비 화면은 Claude.
+맥 서버(`server.py`·`store.py`)는 바꾸지 않는다. 화면은 `APP`일 때만 아래 기능을 보인다.
+
+### 카드 설정
+
+`/api/cards`의 카드 JSON에서 `shared_budget`(참/거짓)을 `shared_mode`로 바꾼다.
+
+| 값 | 뜻 | 예 |
+|---|---|---|
+| `null` | 공동생활비와 무관. 규칙 1 "그 밖의 카드 → 무시" | 그 밖의 카드 |
+| `'rules'` | 결제마다 규칙으로 공동/개인을 나눔 | 신한 Hi-Point Plan+, KB 쿠팡 와우카드 |
+| `'personal'` | 개인. 단 배달앱 결제는 저녁 확인 | 신한 Edition2 넥슨팩 |
+
+예전 백업의 `shared_budget: true`는 `'rules'`로 읽는다.
+
+### 결제마다 붙는 값
+
+`share`: `'shared'`(공동, 장부로 보냄) | `'personal'`(개인, 폰에만) | `'review'`(저녁 확인 기다림) | `'held'`(근무 시간 확인을 기다림, 저녁 9시에 정해짐)
+`rule`: 정한 규칙 코드 — `edition2`, `edition2_delivery`, `grocery`, `wow_membership`, `solo`, `delivery`, `memory`, `online`, `work`, `cvs_small`, `unknown`, `cancel_follow`, `user`
+`by`: `'rule'` | `'user'`
+
+규칙 순서(위에서 처음 맞는 줄):
+
+1. 카드 `shared_mode`가 없음 → 대상 아님(장부와 무관, `share` 없음)
+2. `'personal'` 카드 → `personal`(`edition2`). 단 배달앱이면 `review`(`edition2_delivery`)
+3. 마트·쿠팡 장보기 → `shared`(`grocery`). 기본 목록: 롯데마트, 이마트, 노브랜드, 롯데프레시, GS THE FRESH, 쿠팡(쿠팡이츠·와우 멤버십 제외)
+4. 쿠팡 와우 멤버십 → `shared`(`wow_membership`)
+5. 늘 혼자 쓰는 곳 → `personal`(`solo`). 기본 목록: 병원, 의원, 약국, 치과, SKT, KT, LG U+, 넥슨, 테니스 + 사용자가 더한 것
+6. 배달앱(배달의민족·우아한형제들·배민·쿠팡이츠·요기요) → `shared`(`delivery`)
+7. 기억한 가게 → 기억대로(`memory`)
+8. 온라인 쇼핑(네이버페이, 지마켓, 옥션, 11번가, 카카오, 토스, KCP, 이니시스, 나이스, 다날 등 결제대행) → `review`(`online`)
+9. 근무 중 매장 결제 → `personal`(`work`). 결제 때는 `held`로 두고 저녁 9시에 정한다
+10. 편의점(GS25, CU, 세븐일레븐, 이마트24) 1만원 미만 → `personal`(`cvs_small`)
+11. 나머지 → `review`(`unknown`)
+
+- 가게 이름 비교는 공백을 지우고 소문자로 바꾼 뒤 "포함"으로 본다.
+- 취소 결제는 원래 결제(같은 카드·같은 금액·같은 가게, 90일 안)를 따른다(`cancel_follow`). 원래 결제가 아직 `review`·`held`면 같이 기다리고, 못 찾으면 `review`.
+- 사용자가 고치면 `by='user'`, `rule='user'`. 규칙이 다시 덮어쓰지 않는다.
+- `shared`가 된 결제만 `ingest_card_payment`로 보낸다. 보낸 뒤 `personal`·`review`로 바뀌면 `withdraw_card_payment`로 뺀다. 개인 결제의 금액·가게는 보내지 않는다.
+
+### 근무 시간 (규칙 9)
+
+`card_work_days(p_token, 오늘-7일)`로 가져온 날짜별 기록으로 그날의 "근무 칸"을 만든다 (서울 시각).
+
+| 그날 기록 | 근무 칸 |
+|---|---|
+| `leaves`에 `all_day` | 없음 |
+| `office` | `start_at` ~ max(`end_at`, 19:00) |
+| `in_progress` | `start_at` ~ 19:00 |
+| `remote` (재택근무) | 없음 → 매장 결제는 규칙 10·11로 |
+| `none` 또는 기록 없음 | 평일이고 공휴일이 아니면 08:00 ~ 19:00, 아니면 없음 |
+
+- 시간 단위 휴가(`leaves`의 start~end)는 근무 칸에서 뺀다.
+- 공휴일: `READ_CALENDAR` 권한이 있으면 이름에 `공휴일`·`휴일`·`holiday`가 든 캘린더의 종일 일정 날짜. 권한이 없으면 토·일만 쉬는 날로 본다.
+- 배달앱·온라인 쇼핑은 근무 시간과 관계없다(규칙 6·8이 먼저).
+
+### 저녁 9시
+
+- 매일 21:00(`setAndAllowWhileIdle`, 부팅 뒤 다시 예약): 근무 기록을 가져와 `held`를 규칙 9 → 10 → 11로 정하고, `review`가 1건 이상이면 알림 하나 "확인할 결제 N건". 누르면 앱이 `#review` 화면으로 열린다.
+- 상태가 바뀔 때마다 `card_report_status`로 `pending_review` = `review` + `held` 건수를 보낸다.
+
+### 화면이 부르는 주소 (Api.kt, Codex)
+
+| 주소 | 하는 일 | 응답 |
+|---|---|---|
+| `GET /api/shared-budget` | (있던 것) 연결 상태 + `review_count`, `held_count`, `work_synced_at`, `calendar_permission` 추가 | JSON |
+| `GET /api/shared-budget/payments?days=7` | `shared_mode` 카드 결제 중 최근 N일(1~45) | `{ items: [{ tx_id, paid_at, amount, merchant, card_name, cancel, share, rule, by, sent }] }` 최신 순 |
+| `PUT /api/shared-budget/payments/{id}` | 본문 `{ share: 'shared'\|'personal', remember: true\|false }`. `remember`면 그 가게를 기억 | 바뀐 한 건 |
+| `GET /api/shared-budget/rules` | 규칙 목록과 오늘 근무 칸 | `{ grocery: [..], solo: [..], online: [..], delivery: [..], memory: [{ key, merchant, share, updated_at }], work_today: { date, source: 'flex'\|'fallback'\|'off', windows: [{ start, end }] } }` (`start`·`end`는 'HH:MM') |
+| `PUT /api/shared-budget/rules` | 본문 `{ solo?: [..], grocery?: [..] }` 문자열 목록(각 100개·30자까지) | 위와 같음 |
+| `POST /api/shared-budget/memory/forget` | 본문 `{ key }` 기억 지우기 | 위와 같음 |
+| `POST /api/shared-budget/evening` | 저녁 정리를 지금 한 번 | `GET /api/shared-budget`과 같음 |
+
+자바스크립트 브리지 `AssetApp.requestCalendarPermission()`: 공휴일 달력 읽기 권한을 묻는다.

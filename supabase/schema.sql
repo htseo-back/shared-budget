@@ -32,6 +32,10 @@ create table if not exists public.devices (
   last_used_at timestamptz,
   revoked_at timestamptz
 );
+alter table public.devices
+  add column if not exists kind text not null default 'card' check (kind in ('card', 'collector')),
+  add column if not exists status jsonb,
+  add column if not exists status_at timestamptz;
 
 create table if not exists public.transactions (
   id uuid primary key default gen_random_uuid(),
@@ -48,10 +52,72 @@ create table if not exists public.transactions (
   updated_at timestamptz not null default now(),
   unique (device_id, external_id)
 );
+alter table public.transactions add column if not exists paid_at timestamptz;
 create index if not exists transactions_paid_on_created_at_idx
   on public.transactions (paid_on desc, created_at desc);
 create index if not exists transactions_payer_id_idx on public.transactions (payer_id);
 create index if not exists devices_member_id_idx on public.devices (member_id);
+
+create table if not exists public.transfers (
+  id uuid primary key default gen_random_uuid(),
+  sent_on date not null,
+  amount integer not null check (amount > 0),
+  from_member uuid not null references public.members(user_id),
+  to_member uuid not null references public.members(user_id),
+  memo text not null default '' check (char_length(memo) <= 100),
+  created_by uuid default auth.uid() references auth.users(id),
+  created_at timestamptz not null default now(),
+  check (from_member <> to_member)
+);
+create index if not exists transfers_sent_on_created_at_idx
+  on public.transfers (sent_on desc, created_at desc);
+
+create table if not exists public.work_days (
+  work_date date primary key,
+  kind text not null check (kind in ('office', 'remote', 'in_progress', 'none')),
+  start_at timestamptz,
+  end_at timestamptz,
+  leaves jsonb not null default '[]'::jsonb check (jsonb_typeof(leaves) = 'array'),
+  read_at timestamptz not null default now(),
+  device_id uuid references public.devices(id) on delete set null
+);
+
+create table if not exists public.purchase_receipts (
+  transaction_id uuid primary key references public.transactions(id) on delete cascade,
+  device_id uuid references public.devices(id) on delete set null,
+  source text not null,
+  store_label text not null check (btrim(store_label) <> '' and char_length(store_label) between 1 and 100),
+  purchased_at timestamptz not null check (isfinite(purchased_at)),
+  items_total integer not null check (items_total >= 0),
+  discount_total integer not null check (discount_total >= 0),
+  delivery_fee integer not null check (delivery_fee >= 0),
+  adjust_total integer not null,
+  paid_amount integer not null check (paid_amount > 0),
+  receipt_key text not null unique check (receipt_key ~ '^[0-9a-f]{64}$'),
+  dismissed_at timestamptz,
+  created_at timestamptz not null default now(),
+  check (items_total::bigint - discount_total + delivery_fee + adjust_total = paid_amount)
+);
+alter table public.purchase_receipts drop constraint if exists purchase_receipts_source_check;
+alter table public.purchase_receipts add constraint purchase_receipts_source_check
+  check (source in ('lottemart', 'coupang', 'naverpay', '11st', 'gmarket', 'auction', 'baemin', 'coupangeats'));
+
+create table if not exists public.purchase_items (
+  transaction_id uuid not null references public.purchase_receipts(transaction_id) on delete cascade,
+  line_no integer not null check (line_no between 1 and 200),
+  kind text not null check (kind in ('item', 'discount', 'delivery', 'adjust')),
+  name text not null check (btrim(name) <> '' and char_length(name) between 1 and 200),
+  unit_price integer,
+  quantity integer check (quantity between 1 and 9999),
+  amount integer not null,
+  applies_to integer check (applies_to between 1 and 200),
+  primary key (transaction_id, line_no),
+  foreign key (transaction_id, applies_to) references public.purchase_items(transaction_id, line_no),
+  check (kind = 'item' or (unit_price is null and quantity is null)),
+  check (kind = 'discount' or applies_to is null),
+  check ((kind in ('item', 'delivery') and amount >= 0)
+    or (kind = 'discount' and amount <= 0) or kind = 'adjust')
+);
 
 create or replace function public.is_member()
 returns boolean
@@ -79,6 +145,10 @@ alter table public.members enable row level security;
 alter table public.settings enable row level security;
 alter table public.transactions enable row level security;
 alter table public.devices enable row level security;
+alter table public.purchase_receipts enable row level security;
+alter table public.purchase_items enable row level security;
+alter table public.transfers enable row level security;
+alter table public.work_days enable row level security;
 
 drop policy if exists members_read on public.members;
 create policy members_read on public.members for select to authenticated
@@ -105,33 +175,69 @@ create policy transactions_update on public.transactions for update to authentic
 drop policy if exists transactions_delete on public.transactions;
 create policy transactions_delete on public.transactions for delete to authenticated
   using ((select public.is_member()));
+drop policy if exists transfers_read on public.transfers;
+create policy transfers_read on public.transfers for select to authenticated
+  using ((select public.is_member()));
+drop policy if exists transfers_insert on public.transfers;
+create policy transfers_insert on public.transfers for insert to authenticated
+  with check ((select public.is_member()) and created_by = (select auth.uid()));
+drop policy if exists transfers_delete on public.transfers;
+create policy transfers_delete on public.transfers for delete to authenticated
+  using ((select public.is_member()));
 drop policy if exists devices_read on public.devices;
 create policy devices_read on public.devices for select to authenticated
   using ((select public.is_member()));
 drop policy if exists devices_revoke on public.devices;
 create policy devices_revoke on public.devices for update to authenticated
   using ((select public.is_member())) with check ((select public.is_member()));
+drop policy if exists purchase_receipts_read on public.purchase_receipts;
+create policy purchase_receipts_read on public.purchase_receipts for select to authenticated
+  using ((select public.is_member()));
+drop policy if exists purchase_receipts_dismiss on public.purchase_receipts;
+create policy purchase_receipts_dismiss on public.purchase_receipts for update to authenticated
+  using ((select public.is_member())) with check ((select public.is_member()));
+drop policy if exists purchase_items_read on public.purchase_items;
+create policy purchase_items_read on public.purchase_items for select to authenticated
+  using ((select public.is_member()));
 
 -- Supabase의 기본 표 권한도 회수하고 필요한 열만 허용합니다.
-revoke all on public.members, public.settings, public.transactions, public.devices
+revoke all on public.members, public.settings, public.transactions, public.devices,
+  public.purchase_receipts, public.purchase_items, public.transfers, public.work_days
   from public, anon, authenticated;
 revoke all (user_id, display_name, created_at) on public.members from public, anon, authenticated;
 revoke all (id, total_budget, grocery_budget, month_start_day) on public.settings from public, anon, authenticated;
-revoke all (id, paid_on, amount, merchant, category, payer_id, source, device_id,
+revoke all (id, paid_on, paid_at, amount, merchant, category, payer_id, source, device_id,
   external_id, created_by, created_at, updated_at) on public.transactions from public, anon, authenticated;
-revoke all (id, member_id, label, token_hash, created_at, last_used_at, revoked_at)
+revoke all (id, member_id, label, token_hash, created_at, last_used_at, revoked_at, kind, status, status_at)
   on public.devices from public, anon, authenticated;
+revoke all (transaction_id, device_id, source, store_label, purchased_at, items_total,
+  discount_total, delivery_fee, adjust_total, paid_amount, receipt_key, dismissed_at, created_at)
+  on public.purchase_receipts from public, anon, authenticated;
+revoke all (transaction_id, line_no, kind, name, unit_price, quantity, amount, applies_to)
+  on public.purchase_items from public, anon, authenticated;
+revoke all (id, sent_on, amount, from_member, to_member, memo, created_by, created_at)
+  on public.transfers from public, anon, authenticated;
+-- 근무 기록은 기기 RPC 전용이며, 로그인한 명단 사용자에게도 공개하지 않습니다.
+revoke all (work_date, kind, start_at, end_at, leaves, read_at, device_id)
+  on public.work_days from public, anon, authenticated;
 grant usage on schema public to anon, authenticated;
 grant select on public.members, public.settings, public.transactions to authenticated;
+grant select on public.purchase_receipts, public.purchase_items to authenticated;
+grant update (dismissed_at) on public.purchase_receipts to authenticated;
 grant update (total_budget, grocery_budget, month_start_day) on public.settings to authenticated;
 -- 자동 입력 식별자는 RPC만 기록합니다. 사용자는 자동 거래의 금액/분류 등만 정정할 수 있습니다.
 grant insert (paid_on, amount, merchant, category, payer_id) on public.transactions to authenticated;
 grant update (paid_on, amount, merchant, category, payer_id) on public.transactions to authenticated;
 grant delete on public.transactions to authenticated;
-grant select (id, member_id, label, created_at, last_used_at, revoked_at) on public.devices to authenticated;
+grant select, delete on public.transfers to authenticated;
+grant insert (sent_on, amount, from_member, to_member, memo) on public.transfers to authenticated;
+grant select (id, member_id, label, created_at, last_used_at, revoked_at, kind, status, status_at)
+  on public.devices to authenticated;
 grant update (revoked_at) on public.devices to authenticated;
 
-create or replace function public.create_device(p_label text)
+-- 기본 인자를 가진 새 함수와 옛 1인자 함수가 동시에 남으면 RPC가 모호해집니다.
+drop function if exists public.create_device(text);
+create or replace function public.create_device(p_label text, p_kind text default 'card')
 returns text
 language plpgsql security definer
 set search_path = ''
@@ -145,9 +251,12 @@ begin
   if p_label is null or char_length(btrim(p_label)) not between 1 and 100 then
     raise exception '기기 이름은 1자부터 100자까지 입력해 주세요.' using errcode = '22023';
   end if;
+  if p_kind is null or p_kind not in ('card', 'collector') then
+    raise exception '올바른 기기 종류를 선택해 주세요.' using errcode = '22023';
+  end if;
   v_token := translate(rtrim(encode(extensions.gen_random_bytes(32), 'base64'), '='), '+/', '-_');
-  insert into public.devices (member_id, label, token_hash)
-    values (auth.uid(), btrim(p_label), encode(extensions.digest(v_token, 'sha256'), 'hex'));
+  insert into public.devices (member_id, label, token_hash, kind)
+    values (auth.uid(), btrim(p_label), encode(extensions.digest(v_token, 'sha256'), 'hex'), p_kind);
   return v_token;
 end;
 $$;
@@ -172,7 +281,7 @@ begin
   -- 취소/중복 처리와 기기 해제 사이의 경쟁을 막습니다.
   select * into v_device from public.devices
     where token_hash = encode(extensions.digest(p_token, 'sha256'), 'hex')
-      and revoked_at is null
+      and revoked_at is null and kind = 'card'
     for update;
   if not found then
     raise exception 'invalid device code' using errcode = '28000';
@@ -193,9 +302,10 @@ begin
     raise exception '취소 여부를 입력해 주세요.' using errcode = '22023';
   end if;
 
-  insert into public.transactions (paid_on, amount, merchant, category, payer_id, source, device_id, external_id)
+  insert into public.transactions (paid_on, paid_at, amount, merchant, category, payer_id, source, device_id, external_id)
     values (
       (p_paid_at at time zone 'Asia/Seoul')::date,
+      p_paid_at,
       case when p_cancel then -p_amount else p_amount end,
       left(coalesce(p_merchant, ''), 100), p_category, v_device.member_id,
       'auto', v_device.id, p_external_id
@@ -207,6 +317,423 @@ begin
     return json_build_object('status', 'duplicate');
   end if;
   return json_build_object('status', 'added', 'id', v_id);
+end;
+$$;
+
+create or replace function public.withdraw_card_payment(p_token text, p_external_id text)
+returns json
+language plpgsql security definer
+set search_path = public
+as $$
+declare
+  v_device_id uuid;
+  v_removed integer;
+begin
+  select id into v_device_id from public.devices
+    where token_hash = encode(extensions.digest(p_token, 'sha256'), 'hex')
+      and revoked_at is null and kind = 'card'
+    for update;
+  if not found then
+    raise exception 'invalid device code' using errcode = '28000';
+  end if;
+  -- purchase_receipts와 purchase_items의 ON DELETE CASCADE가 품목도 지웁니다.
+  delete from public.transactions
+    where device_id = v_device_id and source = 'auto' and external_id = p_external_id;
+  get diagnostics v_removed = row_count;
+  update public.devices set last_used_at = clock_timestamp() where id = v_device_id;
+  return json_build_object('status', case when v_removed > 0 then 'removed' else 'missing' end);
+end;
+$$;
+
+create or replace function public.card_report_status(p_token text, p_status jsonb)
+returns json
+language plpgsql security definer
+set search_path = public
+as $$
+declare
+  v_device_id uuid;
+  v_status jsonb := '{}'::jsonb;
+  v_pending numeric;
+begin
+  select id into v_device_id from public.devices
+    where token_hash = encode(extensions.digest(p_token, 'sha256'), 'hex')
+      and revoked_at is null and kind = 'card'
+    for update;
+  if not found then
+    raise exception 'invalid device code' using errcode = '28000';
+  end if;
+  -- 개인 결제 정보나 알 수 없는 키는 보관하지 않습니다. 잘못된 값도 버립니다.
+  if jsonb_typeof(p_status) = 'object' then
+    if jsonb_typeof(p_status -> 'app_version') = 'string'
+        and char_length(p_status ->> 'app_version') <= 40 then
+      v_status := jsonb_build_object('app_version', p_status ->> 'app_version');
+    end if;
+    if jsonb_typeof(p_status -> 'pending_review') = 'number' then
+      v_pending := (p_status ->> 'pending_review')::numeric;
+      if v_pending between 0 and 999 and v_pending = trunc(v_pending) then
+        v_status := v_status || jsonb_build_object('pending_review', v_pending::integer);
+      end if;
+    end if;
+  end if;
+  update public.devices set status = v_status, status_at = now(), last_used_at = clock_timestamp()
+    where id = v_device_id;
+  return json_build_object('status', 'ok');
+end;
+$$;
+
+create or replace function public.card_work_days(p_token text, p_from date)
+returns json
+language plpgsql security definer
+set search_path = public
+as $$
+declare
+  v_device_id uuid;
+  v_today date := (now() at time zone 'Asia/Seoul')::date;
+  v_days json;
+begin
+  select id into v_device_id from public.devices
+    where token_hash = encode(extensions.digest(p_token, 'sha256'), 'hex')
+      and revoked_at is null and kind = 'card'
+    for update;
+  if not found then
+    raise exception 'invalid device code' using errcode = '28000';
+  end if;
+  select coalesce(json_agg(d order by d.work_date), '[]'::json) into v_days
+    from (
+      select work_date, kind, start_at, end_at, leaves, read_at
+      from public.work_days
+      where work_date between greatest(p_from, v_today - 45) and v_today
+    ) d;
+  update public.devices set last_used_at = clock_timestamp() where id = v_device_id;
+  return v_days;
+end;
+$$;
+
+create or replace function public.collector_put_work_days(p_token text, p_days jsonb)
+returns json
+language plpgsql security definer
+set search_path = public
+as $$
+declare
+  v_device_id uuid;
+  v_today date := (now() at time zone 'Asia/Seoul')::date;
+  v_day jsonb;
+  v_work_date date;
+  v_kind text;
+  v_start timestamptz;
+  v_end timestamptz;
+  v_leave jsonb;
+  v_leave_start timestamptz;
+  v_leave_end timestamptz;
+  v_field text;
+  -- 오프셋이 없는 시각은 DB 세션 시간대에 따라 달라지므로 허용하지 않습니다.
+  v_iso_pattern constant text := '^[0-9]{4}-[0-9]{2}-[0-9]{2}T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9]([.][0-9]+)?)?(Z|[+-][0-9]{2}:[0-5][0-9])$';
+  v_saved integer := 0;
+  v_skipped integer := 0;
+begin
+  select id into v_device_id from public.devices
+    where token_hash = encode(extensions.digest(p_token, 'sha256'), 'hex')
+      and revoked_at is null and kind = 'collector'
+    for update;
+  if not found then
+    raise exception 'invalid device code' using errcode = '28000';
+  end if;
+  if jsonb_typeof(p_days) is distinct from 'array' then
+    raise exception 'invalid work days' using errcode = '22023';
+  end if;
+  if jsonb_array_length(p_days) > 40 then
+    raise exception 'invalid work days' using errcode = '22023';
+  end if;
+  for v_day in select value from jsonb_array_elements(p_days) loop
+    -- 한 줄의 형 변환 실패가 다른 날짜의 저장을 취소하지 않도록 분리합니다.
+    begin
+      if jsonb_typeof(v_day) is distinct from 'object'
+          or jsonb_typeof(v_day -> 'work_date') is distinct from 'string'
+          or (v_day ->> 'work_date') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+          or jsonb_typeof(v_day -> 'kind') is distinct from 'string' then
+        raise exception 'invalid work day' using errcode = '22023';
+      end if;
+      v_work_date := (v_day ->> 'work_date')::date;
+      v_kind := v_day ->> 'kind';
+      if v_work_date not between v_today - 45 and v_today
+          or v_kind not in ('office', 'remote', 'in_progress', 'none') then
+        raise exception 'invalid work day' using errcode = '22023';
+      end if;
+      foreach v_field in array array['start_at', 'end_at'] loop
+        if v_day -> v_field is not null and v_day -> v_field <> 'null'::jsonb then
+          if jsonb_typeof(v_day -> v_field) is distinct from 'string'
+              or (v_day ->> v_field) !~ v_iso_pattern then
+            raise exception 'invalid work day' using errcode = '22023';
+          end if;
+        end if;
+      end loop;
+      v_start := (v_day ->> 'start_at')::timestamptz;
+      v_end := (v_day ->> 'end_at')::timestamptz;
+      if (v_kind in ('office', 'remote') and (v_start is null or v_end is null or v_end <= v_start))
+          or (v_kind = 'in_progress' and (v_start is null or v_end is not null))
+          or (v_kind = 'none' and (v_start is not null or v_end is not null)) then
+        raise exception 'invalid work day' using errcode = '22023';
+      end if;
+      if v_start is not null and (not isfinite(v_start)
+          or (v_start at time zone 'Asia/Seoul')::date <> v_work_date) then
+        raise exception 'invalid work day' using errcode = '22023';
+      end if;
+      if v_end is not null and (not isfinite(v_end) or not (
+          (v_end at time zone 'Asia/Seoul')::date = v_work_date
+          or ((v_end at time zone 'Asia/Seoul')::date = v_work_date + 1
+            and (v_end at time zone 'Asia/Seoul')::time < time '06:00')
+        )) then
+        raise exception 'invalid work day' using errcode = '22023';
+      end if;
+      if jsonb_typeof(v_day -> 'leaves') is distinct from 'array' then
+        raise exception 'invalid work day' using errcode = '22023';
+      end if;
+      if jsonb_array_length(v_day -> 'leaves') > 5 then
+        raise exception 'invalid work day' using errcode = '22023';
+      end if;
+      for v_leave in select value from jsonb_array_elements(v_day -> 'leaves') loop
+        if v_leave = '{"all_day":true}'::jsonb then
+          continue;
+        end if;
+        if jsonb_typeof(v_leave) is distinct from 'object' then
+          raise exception 'invalid work day' using errcode = '22023';
+        end if;
+        if (v_leave - 'start' - 'end') <> '{}'::jsonb then
+          raise exception 'invalid work day' using errcode = '22023';
+        end if;
+        foreach v_field in array array['start', 'end'] loop
+          if jsonb_typeof(v_leave -> v_field) is distinct from 'string'
+              or (v_leave ->> v_field) !~ v_iso_pattern then
+            raise exception 'invalid work day' using errcode = '22023';
+          end if;
+        end loop;
+        v_leave_start := (v_leave ->> 'start')::timestamptz;
+        v_leave_end := (v_leave ->> 'end')::timestamptz;
+        if not isfinite(v_leave_start) or not isfinite(v_leave_end) or v_leave_end <= v_leave_start then
+          raise exception 'invalid work day' using errcode = '22023';
+        end if;
+      end loop;
+      insert into public.work_days (work_date, kind, start_at, end_at, leaves, read_at, device_id)
+        values (v_work_date, v_kind, v_start, v_end, v_day -> 'leaves', now(), v_device_id)
+        on conflict (work_date) do update set kind = excluded.kind, start_at = excluded.start_at,
+          end_at = excluded.end_at,
+          -- 지난날의 빈 배열은 휴가 취소가 아니라 수집 화면에서 재확인할 수 없음을 뜻합니다.
+          leaves = case when excluded.work_date < v_today and excluded.leaves = '[]'::jsonb
+            then work_days.leaves else excluded.leaves end,
+          read_at = excluded.read_at, device_id = excluded.device_id;
+      v_saved := v_saved + 1;
+    exception when data_exception or check_violation or not_null_violation then
+      v_skipped := v_skipped + 1;
+    end;
+  end loop;
+  update public.devices set last_used_at = clock_timestamp() where id = v_device_id;
+  return json_build_object('status', 'ok', 'saved', v_saved, 'skipped', v_skipped);
+end;
+$$;
+
+create or replace function public.collector_pending_payments(p_token text)
+returns json
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  v_device_id uuid;
+  v_payments json;
+begin
+  select id into v_device_id from public.devices
+    where token_hash = encode(extensions.digest(p_token, 'sha256'), 'hex')
+      and revoked_at is null and kind = 'collector'
+    for update;
+  if not found then
+    raise exception 'invalid device code' using errcode = '28000';
+  end if;
+  select coalesce(json_agg(p order by p.paid_at, p.id), '[]'::json) into v_payments
+    from (
+      select t.id, t.amount, t.merchant, t.paid_at
+      from public.transactions t
+      where t.source = 'auto' and t.amount > 0
+        and t.paid_at between now() - interval '3 days' and now()
+        and not exists (select 1 from public.purchase_receipts r where r.transaction_id = t.id)
+      order by t.paid_at, t.id
+      limit 50
+    ) p;
+  update public.devices set last_used_at = clock_timestamp() where id = v_device_id;
+  return v_payments;
+end;
+$$;
+
+create or replace function public.collector_submit_purchase(
+  p_token text, p_transaction_id uuid, p_receipt jsonb
+)
+returns json
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  v_device_id uuid;
+  v_payment public.transactions%rowtype;
+  v_receipt public.purchase_receipts%rowtype;
+  v_field text;
+  v_line jsonb;
+  v_totals record;
+  v_inserted uuid;
+begin
+  select id into v_device_id from public.devices
+    where token_hash = encode(extensions.digest(p_token, 'sha256'), 'hex')
+      and revoked_at is null and kind = 'collector'
+    for update;
+  if not found then
+    raise exception 'invalid device code' using errcode = '28000';
+  end if;
+  update public.devices set last_used_at = clock_timestamp() where id = v_device_id;
+
+  -- 검사 중 금액 변경·삭제와 다른 수집기의 동시 등록을 막습니다.
+  select * into v_payment from public.transactions where id = p_transaction_id for update;
+  if not found then
+    return json_build_object('status', 'not_found');
+  end if;
+  -- 지운 품목도 다시 수집하지 않으며, 재전송은 중복으로 처리합니다.
+  if exists (select 1 from public.purchase_receipts where transaction_id = p_transaction_id) then
+    return json_build_object('status', 'duplicate');
+  end if;
+  if v_payment.source <> 'auto' or v_payment.amount <= 0 or v_payment.paid_at is null
+      or not (v_payment.paid_at between now() - interval '3 days' and now()) then
+    return json_build_object('status', 'not_found');
+  end if;
+
+  -- 형 변환·제약 오류에는 입력이 포함될 수 있으므로 고정된 결과만 반환합니다.
+  -- 이 블록은 함께 롤백되어 잘못된 명세의 일부가 남지 않습니다.
+  begin
+    if jsonb_typeof(p_receipt) is distinct from 'object' then
+      return json_build_object('status', 'mismatch');
+    end if;
+    foreach v_field in array array['source', 'store_label', 'purchased_at', 'receipt_key'] loop
+      if jsonb_typeof(p_receipt -> v_field) is distinct from 'string' then
+        return json_build_object('status', 'mismatch');
+      end if;
+    end loop;
+    foreach v_field in array array['items_total', 'discount_total', 'delivery_fee', 'adjust_total', 'paid_amount'] loop
+      if jsonb_typeof(p_receipt -> v_field) is distinct from 'number'
+          or (p_receipt ->> v_field) !~ '^-?[0-9]+$' then
+        return json_build_object('status', 'mismatch');
+      end if;
+    end loop;
+    v_receipt.source := p_receipt ->> 'source';
+    v_receipt.store_label := p_receipt ->> 'store_label';
+    v_receipt.purchased_at := (p_receipt ->> 'purchased_at')::timestamptz;
+    v_receipt.items_total := (p_receipt ->> 'items_total')::integer;
+    v_receipt.discount_total := (p_receipt ->> 'discount_total')::integer;
+    v_receipt.delivery_fee := (p_receipt ->> 'delivery_fee')::integer;
+    v_receipt.adjust_total := (p_receipt ->> 'adjust_total')::integer;
+    v_receipt.paid_amount := (p_receipt ->> 'paid_amount')::integer;
+    v_receipt.receipt_key := p_receipt ->> 'receipt_key';
+    if v_receipt.paid_amount <> v_payment.amount or not isfinite(v_receipt.purchased_at)
+        or v_receipt.purchased_at < v_payment.paid_at - interval '60 minutes'
+        or v_receipt.purchased_at > v_payment.paid_at + interval '60 minutes' then
+      return json_build_object('status', 'mismatch');
+    end if;
+    if jsonb_typeof(p_receipt -> 'lines') is distinct from 'array' then
+      return json_build_object('status', 'mismatch');
+    end if;
+    if jsonb_array_length(p_receipt -> 'lines') not between 1 and 200 then
+      return json_build_object('status', 'mismatch');
+    end if;
+    for v_line in select value from jsonb_array_elements(p_receipt -> 'lines') loop
+      if jsonb_typeof(v_line) is distinct from 'object'
+          or jsonb_typeof(v_line -> 'kind') is distinct from 'string'
+          or jsonb_typeof(v_line -> 'name') is distinct from 'string' then
+        return json_build_object('status', 'mismatch');
+      end if;
+      foreach v_field in array array['line_no', 'amount'] loop
+        if jsonb_typeof(v_line -> v_field) is distinct from 'number'
+            or (v_line ->> v_field) !~ '^-?[0-9]+$' then
+          return json_build_object('status', 'mismatch');
+        end if;
+      end loop;
+      foreach v_field in array array['unit_price', 'quantity', 'applies_to'] loop
+        if v_line -> v_field is not null and v_line -> v_field <> 'null'::jsonb then
+          if jsonb_typeof(v_line -> v_field) is distinct from 'number'
+              or (v_line ->> v_field) !~ '^-?[0-9]+$' then
+            return json_build_object('status', 'mismatch');
+          end if;
+        end if;
+      end loop;
+    end loop;
+
+    select coalesce(sum(amount), 0) as paid_amount,
+      coalesce(sum(amount) filter (where kind = 'item'), 0) as items_total,
+      -coalesce(sum(amount) filter (where kind = 'discount'), 0) as discount_total,
+      coalesce(sum(amount) filter (where kind = 'delivery'), 0) as delivery_fee,
+      coalesce(sum(amount) filter (where kind = 'adjust'), 0) as adjust_total,
+      coalesce(array_agg(line_no) filter (where kind = 'item'), array[]::integer[]) as item_numbers,
+      coalesce(array_agg(applies_to) filter (where applies_to is not null), array[]::integer[]) as targets
+    into v_totals
+    from jsonb_to_recordset(p_receipt -> 'lines')
+      as l(line_no integer, kind text, amount integer, applies_to integer);
+    if v_totals.paid_amount <> v_receipt.paid_amount
+        or v_totals.items_total <> v_receipt.items_total
+        or v_totals.discount_total <> v_receipt.discount_total
+        or v_totals.delivery_fee <> v_receipt.delivery_fee
+        or v_totals.adjust_total <> v_receipt.adjust_total
+        or not (v_totals.targets <@ v_totals.item_numbers) then
+      return json_build_object('status', 'mismatch');
+    end if;
+
+    insert into public.purchase_receipts (transaction_id, device_id, source, store_label, purchased_at,
+      items_total, discount_total, delivery_fee, adjust_total, paid_amount, receipt_key)
+    values (p_transaction_id, v_device_id, v_receipt.source, v_receipt.store_label, v_receipt.purchased_at,
+      v_receipt.items_total, v_receipt.discount_total, v_receipt.delivery_fee, v_receipt.adjust_total,
+      v_receipt.paid_amount, v_receipt.receipt_key)
+    on conflict do nothing returning transaction_id into v_inserted;
+    if v_inserted is null then
+      return json_build_object('status', 'duplicate');
+    end if;
+    insert into public.purchase_items (transaction_id, line_no, kind, name, unit_price, quantity, amount, applies_to)
+    select p_transaction_id, l.line_no, l.kind, l.name, l.unit_price, l.quantity, l.amount, l.applies_to
+      from jsonb_to_recordset(p_receipt -> 'lines')
+        as l(line_no integer, kind text, name text, unit_price integer, quantity integer, amount integer, applies_to integer);
+    return json_build_object('status', 'added');
+  exception
+    when data_exception or check_violation or not_null_violation or foreign_key_violation or unique_violation then
+      return json_build_object('status', 'mismatch');
+  end;
+end;
+$$;
+
+create or replace function public.collector_report_status(p_token text, p_status jsonb)
+returns json
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  v_device_id uuid;
+  v_store jsonb;
+begin
+  select id into v_device_id from public.devices
+    where token_hash = encode(extensions.digest(p_token, 'sha256'), 'hex')
+      and revoked_at is null and kind = 'collector'
+    for update;
+  if not found then
+    raise exception 'invalid device code' using errcode = '28000';
+  end if;
+  if jsonb_typeof(p_status) is distinct from 'object' or octet_length(p_status::text) > 4096 then
+    raise exception 'invalid collector status' using errcode = '22023';
+  end if;
+  if p_status ? 'stores' then
+    if jsonb_typeof(p_status -> 'stores') is distinct from 'object' then
+      raise exception 'invalid collector status' using errcode = '22023';
+    end if;
+    for v_store in select value from jsonb_each(p_status -> 'stores') loop
+      if jsonb_typeof(v_store) is distinct from 'object'
+          or jsonb_typeof(v_store -> 'state') is distinct from 'string'
+          or v_store ->> 'state' not in ('ok', 'login_required', 'blocked', 'layout_changed', 'not_ready', 'disabled') then
+        raise exception 'invalid collector status' using errcode = '22023';
+      end if;
+    end loop;
+  end if;
+  update public.devices set status = p_status, status_at = clock_timestamp(), last_used_at = clock_timestamp()
+    where id = v_device_id;
+  return json_build_object('status', 'ok');
 end;
 $$;
 
@@ -233,23 +760,39 @@ $$;
 -- 함수의 기본 PUBLIC 실행 권한을 제거합니다. add_member는 SQL 편집기에서만 실행합니다.
 revoke all on function public.is_member() from public, anon, authenticated;
 revoke all on function public.touch_transaction_updated_at() from public, anon, authenticated;
-revoke all on function public.create_device(text) from public, anon, authenticated;
+revoke all on function public.create_device(text, text) from public, anon, authenticated;
 revoke all on function public.ingest_card_payment(text, integer, text, timestamptz, text, text, boolean)
   from public, anon, authenticated;
 revoke all on function public.add_member(text, text) from public, anon, authenticated;
+revoke all on function public.collector_pending_payments(text),
+  public.collector_submit_purchase(text, uuid, jsonb), public.collector_report_status(text, jsonb)
+  from public, anon, authenticated;
+revoke all on function public.withdraw_card_payment(text, text), public.card_report_status(text, jsonb),
+  public.card_work_days(text, date), public.collector_put_work_days(text, jsonb)
+  from public, anon, authenticated;
 -- Supabase의 기본 권한 설정으로 service_role에 자동 부여된 함수 실행 권한도 제거합니다.
 do $$
 begin
   if exists (select 1 from pg_catalog.pg_roles where rolname = 'service_role') then
     execute 'revoke all on function public.is_member(), public.touch_transaction_updated_at(),
-      public.create_device(text), public.add_member(text, text),
+      public.create_device(text, text), public.add_member(text, text),
+      public.collector_pending_payments(text), public.collector_submit_purchase(text, uuid, jsonb),
+      public.collector_report_status(text, jsonb),
+      public.withdraw_card_payment(text, text), public.card_report_status(text, jsonb),
+      public.card_work_days(text, date), public.collector_put_work_days(text, jsonb),
       public.ingest_card_payment(text, integer, text, timestamptz, text, text, boolean) from service_role';
   end if;
 end;
 $$;
 grant execute on function public.is_member() to authenticated;
-grant execute on function public.create_device(text) to authenticated;
+grant execute on function public.create_device(text, text) to authenticated;
 grant execute on function public.ingest_card_payment(text, integer, text, timestamptz, text, text, boolean)
+  to anon, authenticated;
+grant execute on function public.collector_pending_payments(text),
+  public.collector_submit_purchase(text, uuid, jsonb), public.collector_report_status(text, jsonb)
+  to anon, authenticated;
+grant execute on function public.withdraw_card_payment(text, text), public.card_report_status(text, jsonb),
+  public.card_work_days(text, date), public.collector_put_work_days(text, jsonb)
   to anon, authenticated;
 
 do $$
@@ -259,6 +802,18 @@ begin
     where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'transactions'
   ) then
     alter publication supabase_realtime add table public.transactions;
+  end if;
+  if not exists (
+    select 1 from pg_catalog.pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'transfers'
+  ) then
+    alter publication supabase_realtime add table public.transfers;
+  end if;
+  if not exists (
+    select 1 from pg_catalog.pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'purchase_receipts'
+  ) then
+    alter publication supabase_realtime add table public.purchase_receipts;
   end if;
 end;
 $$;

@@ -1,0 +1,581 @@
+{
+ "package": "com.lottemart.lmscp",
+ "screen": "detail",
+ "note": "실제 화면 구조를 바탕으로 이름·주소·번호·날짜·상품명을 가짜 값으로 바꾼 시험용 화면입니다. 금액 구조는 원래 영수증과 같습니다.",
+ "root": {
+  "cls": "FrameLayout",
+  "children": [
+   {
+    "cls": "LinearLayout",
+    "children": [
+     {
+      "cls": "FrameLayout",
+      "children": [
+       {
+        "cls": "LinearLayout",
+        "id": "com.lottemart.lmscp:id/action_bar_root",
+        "children": [
+         {
+          "cls": "FrameLayout",
+          "id": "android:id/content",
+          "children": [
+           {
+            "cls": "RelativeLayout",
+            "id": "com.lottemart.lmscp:id/main_layout",
+            "children": [
+             {
+              "cls": "WebView",
+              "children": [
+               {
+                "cls": "WebView",
+                "children": [
+                 {
+                  "cls": "View",
+                  "id": "root",
+                  "children": [
+                   {
+                    "cls": "TextView",
+                    "id": "loadingPopup"
+                   },
+                   {
+                    "cls": "View",
+                    "id": "receiptOfflineDetailPopup",
+                    "children": [
+                     {
+                      "cls": "View",
+                      "children": [
+                       {
+                        "cls": "TextView"
+                       },
+                       {
+                        "cls": "View",
+                        "children": [
+                         {
+                          "cls": "View",
+                          "children": [
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "스마트영수증 결제"
+                             },
+                             {
+                              "cls": "Button",
+                              "desc": "닫기",
+                              "clickable": true
+                             }
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "cls": "View",
+                          "scrollable": true,
+                          "children": [
+                           {
+                            "cls": "Image",
+                            "desc": "마트로고"
+                           },
+                           {
+                            "cls": "TextView",
+                            "text": "롯데쇼핑(주) 롯데마트 테스트점"
+                           },
+                           {
+                            "cls": "TextView",
+                            "text": "서울 테스트구 테스트대로 1 롯데마트 테스트점"
+                           },
+                           {
+                            "cls": "TextView",
+                            "text": "0000000000 홍길동"
+                           },
+                           {
+                            "cls": "TextView",
+                            "text": "TEL)02-000-0000"
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "영수증 미지참시 교환/환불 불가"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "정상상품에 한함. 30일이내(신선 7일)"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "교환/환불 구매점에서만가능(결제카드지참)"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "체크카드 취소시 대금환급은 최대7일 소요"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "[등록] 2026-01-10 18:30 ♣POS: 0000-0000"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "----------------------------------------"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "상품명             단  가 수량    금  액"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "----------------------------------------"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "001 한우 불고기"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "2200000000001     12,900   1    12,900"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "002 *고당도 감귤 2kg"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "*8800000000002     12,990   1    12,990"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "003 양념 소불고기 세트"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "8800000000003     25,800   1    25,800"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "[L_할인] 40%                    -10,320"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "004 부추 오리주물럭"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "01088 00000 00000 00000 00000 00000"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "00004"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "22,980   1    22,980"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "[할인쿠폰] 15%                   -3,447"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "007 *재사용 봉투 (테스트구)"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "*0400000000007        490   1       490"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "008 꿀 유자차"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "8800000000008      9,900   1     9,900"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "[M+N] 1+1덤                      -9,900"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "009 레몬생강차"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "8800000000009      9,900   1     9,900"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "[M+N] 1+1덤"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "면세 물품가액            13,480"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "과세 물품가액            52,557"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "부    가   세             5,256"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "합    계                 94,960"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "자사할인                 23,667"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "결제금액                 71,290"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "--------------할인 상세내역-------------"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "에누리                           -23,667"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "단수할인                              -3"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "----------------------------------------"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "0003 테스트카드(테스트)    ***000*  00000000"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "청구액(일시) CARD                 71,290"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "****************************************"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "홍*동            고객님    L.POINT  내역"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "금회적립포인트  0000000000****000*     71P"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "잔여(사용가능)포인트       1,000(1,000)P"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "♥L.POINT는 5년 미사용 시 월 단위소멸"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "View",
+                              "children": [
+                               {
+                                "cls": "TextView",
+                                "text": "00000000000000000000071290"
+                               }
+                              ]
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "**** 주차확인증 **** 구매금액: 71,290원"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "2026-01-10 18:30  ♣POS: 0000-0000"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "View",
+                              "children": [
+                               {
+                                "cls": "TextView",
+                                "text": "00000000000000000000071290"
+                               }
+                              ]
+                             }
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

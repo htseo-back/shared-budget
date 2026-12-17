@@ -53,14 +53,19 @@ export function periodFor(todayISO, monthStartDay, offset = 0) {
   };
 }
 
-export function summarize(transactions, settings, members, period) {
+export function summarize(transactions, settings, members, period, transfers = []) {
   let totalSpent = 0;
   let grocerySpent = 0;
-  const byId = new Map(members.map(({ id }) => [id, 0]));
+  const byId = new Map(members.map(({ id }) => [id, { memberId: id, paid: 0, sent: 0, received: 0 }]));
   for (const { amount, category, payerId } of transactions) {
     totalSpent += amount;
     if (category === 'grocery') grocerySpent += amount;
-    if (byId.has(payerId)) byId.set(payerId, byId.get(payerId) + amount);
+    if (byId.has(payerId)) byId.get(payerId).paid += amount;
+  }
+  for (const { amount, fromMemberId, toMemberId, sentOn } of transfers) {
+    if (!(sentOn >= period.start && sentOn <= period.end)) continue;
+    if (byId.has(fromMemberId)) byId.get(fromMemberId).sent += amount;
+    if (byId.has(toMemberId)) byId.get(toMemberId).received += amount;
   }
   const bucket = (budget, spent) => ({ budget, spent, left: budget - spent });
   const total = bucket(settings.totalBudget, totalSpent);
@@ -68,7 +73,10 @@ export function summarize(transactions, settings, members, period) {
     total,
     grocery: bucket(settings.groceryBudget, grocerySpent),
     other: bucket(settings.totalBudget - settings.groceryBudget, totalSpent - grocerySpent),
-    byMember: members.map(({ id }) => ({ memberId: id, spent: byId.get(id) })),
+    byMember: members.map(({ id }) => {
+      const member = byId.get(id);
+      return { ...member, spent: member.paid + member.sent - member.received };
+    }),
     perDayLeft: period.isCurrent && period.daysLeft > 0
       ? Math.floor(Math.max(0, total.left) / period.daysLeft)
       : null,

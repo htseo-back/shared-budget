@@ -56,7 +56,11 @@ test('취소를 합산하고 장보기는 전체 예산에 포함되며 결제�
     total: { budget: 700000, spent: 150000, left: 550000 },
     grocery: { budget: 400000, spent: 130000, left: 270000 },
     other: { budget: 300000, spent: 20000, left: 280000 },
-    byMember: [{ memberId: 'b', spent: 20000 }, { memberId: 'a', spent: 130000 }, { memberId: 'c', spent: 0 }],
+    byMember: [
+      { memberId: 'b', spent: 20000, paid: 20000, sent: 0, received: 0 },
+      { memberId: 'a', spent: 130000, paid: 130000, sent: 0, received: 0 },
+      { memberId: 'c', spent: 0, paid: 0, sent: 0, received: 0 },
+    ],
     perDayLeft: 30555,
   });
 });
@@ -65,7 +69,7 @@ test('빈 장부도 모든 결제자의 0원과 예산을 보여 준다', () => 
   const result = summarize([], settings, members, period);
   assert.equal(result.total.left, 700000);
   assert.equal(result.other.budget, 300000);
-  assert.deepEqual(result.byMember, members.map(({ id }) => ({ memberId: id, spent: 0 })));
+  assert.deepEqual(result.byMember, members.map(({ id }) => ({ memberId: id, spent: 0, paid: 0, sent: 0, received: 0 })));
   assert.equal(result.perDayLeft, Math.floor(700000 / 18));
 });
 
@@ -92,4 +96,42 @@ test('과거와 미래 기간의 하루 잔액은 null이다', () => {
     const result = summarize([], settings, members, periodFor('2026-12-14', 1, offset));
     assert.equal(result.perDayLeft, null);
   }
+});
+
+test('송금은 두 사람의 실제 부담액만 조정하고 지출·예산·하루 잔액에는 더하지 않는다', () => {
+  const transactions = [
+    { amount: 400000, category: 'grocery', payerId: 'a' },
+    { amount: 150000, category: 'other', payerId: 'a' },
+    { amount: 50000, category: 'other', payerId: 'b' },
+  ];
+  const transfers = [{ amount: 250000, fromMemberId: 'b', toMemberId: 'a', sentOn: '2026-12-14' }];
+  const original = structuredClone({ transactions, transfers });
+  const { byMember, ...totals } = summarize(transactions, settings, members, period, transfers);
+  assert.deepEqual(byMember, [
+    { memberId: 'b', paid: 50000, sent: 250000, received: 0, spent: 300000 },
+    { memberId: 'a', paid: 550000, sent: 0, received: 250000, spent: 300000 },
+    { memberId: 'c', paid: 0, sent: 0, received: 0, spent: 0 },
+  ]);
+  const { byMember: withoutTransfers, ...expectedTotals } = summarize(transactions, settings, members, period);
+  assert.deepEqual(totals, expectedTotals);
+  assert.equal(totals.total.spent, 600000);
+  assert.deepEqual({ transactions, transfers }, original);
+});
+
+test('기간 밖 송금은 제외하고 시작·끝 날짜와 여러 양방향 송금을 합산한다', () => {
+  const customPeriod = periodFor('2026-12-14', 25);
+  const transfer = { amount: 100, fromMemberId: 'a', toMemberId: 'b' };
+  const result = summarize([], settings, members, customPeriod, [
+    { ...transfer, sentOn: '2026-11-24', amount: 9000 },
+    { ...transfer, sentOn: '2026-11-25' },
+    { ...transfer, sentOn: '2026-12-24', amount: 200 },
+    { ...transfer, sentOn: '2026-12-25', amount: 9000 },
+    { ...transfer, sentOn: '2026-12-01', fromMemberId: 'b', toMemberId: 'a', amount: 50 },
+  ]);
+  assert.deepEqual(result.byMember, [
+    { memberId: 'b', paid: 0, sent: 50, received: 300, spent: -250 },
+    { memberId: 'a', paid: 0, sent: 300, received: 50, spent: 250 },
+    { memberId: 'c', paid: 0, sent: 0, received: 0, spent: 0 },
+  ]);
+  assert.equal(result.total.spent, 0);
 });

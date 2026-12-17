@@ -19,6 +19,17 @@ function requireId(id) {
   if (typeof id !== 'string' || !id.trim()) throw new Error('내역을 선택한 뒤 다시 시도해 주세요.');
 }
 
+function pendingReviewFor(devices) {
+  let total = null;
+  for (const { kind, revoked, status } of devices) {
+    const count = status?.pending_review;
+    if (kind === 'card' && !revoked && Number.isInteger(count) && count >= 0 && count <= 999) {
+      total = (total ?? 0) + count;
+    }
+  }
+  return total;
+}
+
 // 의존성을 주입할 수 있어 화면 파일이나 네트워크 없이도 기능 흐름을 시험할 수 있습니다.
 export function createApp({
   document: appDocument = globalThis.document,
@@ -110,14 +121,26 @@ export function createApp({
       return;
     }
     const period = periodFor(today(), settings.monthStartDay, offset);
-    const transactions = await api.listTransactions({ start: period.start, end: period.end });
+    const range = { start: period.start, end: period.end };
+    const [transactions, transfers] = await Promise.all([
+      api.listTransactions(range), api.listTransfers(range),
+    ]);
+    if (!isLatest()) return;
+    let receipts = {};
+    let receiptError;
+    const receiptIds = transactions.filter(({ amount }) => amount > 0).map(({ id }) => id);
+    if (receiptIds.length) {
+      try { receipts = await api.listPurchaseReceipts(receiptIds) ?? {}; }
+      catch (error) { receiptError = error; }
+    }
     if (!isLatest()) return;
     members = nextMembers;
     lastView = {
-      me, members, period, summary: summarize(transactions, settings, members, period),
-      transactions, settings, devices,
+      me, members, period, summary: summarize(transactions, settings, members, period, transfers),
+      transactions, transfers, settings, devices, receipts, pendingReview: pendingReviewFor(devices),
     };
     ui.render(lastView);
+    if (receiptError) ui.toast(userError(receiptError).message, 'error');
   }
 
   function refresh() {
@@ -172,6 +195,19 @@ export function createApp({
     }
   }
 
+  function transferInput(value) {
+    const { amount, fromMemberId, toMemberId, sentOn, memo = '' } = value ?? {};
+    requireInteger(amount, 1, MAX_INT, '금액을 1원 이상 정수로 넣어 주세요.');
+    if (!members.some(({ id }) => id === fromMemberId)) throw new Error('명단에 있는 보낸 사람을 선택해 주세요.');
+    if (!members.some(({ id }) => id === toMemberId)) throw new Error('명단에 있는 받는 사람을 선택해 주세요.');
+    if (fromMemberId === toMemberId) throw new Error('보낸 사람과 받는 사람이 같아요.');
+    try { periodFor(sentOn, 1); } catch { throw new Error('날짜를 확인해 주세요.'); }
+    if (typeof memo !== 'string' || Array.from(memo.trim()).length > 100) {
+      throw new Error('메모는 100자 이내로 입력해 주세요.');
+    }
+    return { amount, fromMemberId, toMemberId, sentOn, memo: memo.trim() };
+  }
+
   const operations = {
     async signIn({ email, password }) {
       requireApi();
@@ -209,6 +245,17 @@ export function createApp({
       await api.deleteTransaction(id);
       await refreshAfterChange();
     },
+    async addTransfer(value) {
+      requireMember();
+      await api.addTransfer(transferInput(value));
+      await refreshAfterChange();
+    },
+    async deleteTransfer(id) {
+      requireMember();
+      requireId(id);
+      await api.deleteTransfer(id);
+      await refreshAfterChange();
+    },
     async saveSettings({ totalBudget, groceryBudget, monthStartDay }) {
       requireMember();
       requireInteger(totalBudget, 0, MAX_INT, '전체 예산은 0원 이상의 원 단위 정수로 입력해 주세요.');
@@ -218,12 +265,19 @@ export function createApp({
       await api.saveSettings({ totalBudget, groceryBudget, monthStartDay });
       await refreshAfterChange();
     },
-    async createDeviceCode({ label }) {
+    async dismissReceipt(transactionId) {
+      requireMember();
+      requireId(transactionId);
+      await api.dismissPurchaseReceipt(transactionId);
+      await refreshAfterChange();
+    },
+    async createDeviceCode({ label, kind = 'card' }) {
       requireMember();
       if (typeof label !== 'string' || !label.trim() || Array.from(label.trim()).length > 100) {
         throw new Error('기기 이름은 1자부터 100자까지 입력해 주세요.');
       }
-      const code = await api.createDevice(label.trim());
+      if (!['card', 'collector'].includes(kind)) throw new Error('기기 종류를 다시 선택해 주세요.');
+      const code = await api.createDevice(label.trim(), kind);
       await refreshAfterChange();
       return code;
     },

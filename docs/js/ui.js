@@ -14,6 +14,37 @@ const MEMBER_COLORS = [
 const CATEGORY_LABEL = { grocery: '장보기', other: '그 밖의 생활비' };
 const CATEGORY_SHORT = { grocery: '장보기', other: '그 밖' };
 
+// 품목 수집 폰: 가게 이름과 상태 문장
+const STORE_NAME = {
+  lottemart: '롯데마트', coupang: '쿠팡', naverpay: '네이버페이', '11st': '11번가', gmarket: 'G마켓', auction: '옥션',
+  baemin: '배달의민족', coupangeats: '쿠팡이츠', flex: 'flex 근무 기록',
+};
+const STORE_ORDER = ['lottemart', 'naverpay', 'coupang', 'coupangeats', 'baemin', 'gmarket', '11st', 'auction', 'flex'];
+const STORE_STATE = {
+  ok: '잘 읽고 있어요',
+  login_required: '수집 폰의 이 앱에서 다시 로그인해 주세요',
+  blocked: '가게 앱이 막아서 하루 쉬어요',
+  layout_changed: '가게 앱 화면이 바뀌어 못 읽어요. 앱 수정이 필요해요',
+  not_ready: '아직 준비 중이에요',
+  disabled: '꺼 두었어요',
+};
+const COLLECTOR_QUIET_MS = 2 * 60 * 60 * 1000; // 2시간 넘게 소식이 없으면 알림
+
+/** 가맹점 이름으로 수집기가 읽는 가게를 고른다 (collector/DESIGN.md 3.2와 같은 규칙) */
+function storeOf(merchant) {
+  const m = String(merchant || '').replace(/\s+/g, '').toLowerCase();
+  if (!m) return null;
+  if (m.includes('롯데마트')) return 'lottemart';
+  if (m.includes('쿠팡이츠') || m.includes('coupangeats')) return 'coupangeats';
+  if (m.includes('쿠팡') || m.includes('coupang')) return 'coupang';
+  if (['배달의민족', '우아한형제들', '배민', 'baemin', 'woowa'].some(k => m.includes(k))) return 'baemin';
+  if (m.includes('네이버') || m.includes('naver') || m.includes('npay')) return 'naverpay';
+  if (m.includes('11번가') || m.includes('11st')) return '11st';
+  if (m.includes('지마켓') || m.includes('g마켓') || m.includes('gmarket')) return 'gmarket';
+  if (m.includes('옥션') || m.includes('auction')) return 'auction';
+  return null;
+}
+
 // ---------- 작은 도구 ----------
 
 function h(tag, attrs, ...children) {
@@ -106,6 +137,29 @@ function memberStyle(index) {
 function shortName(name) {
   const t = String(name || '').trim();
   return t.length > 5 ? t.slice(0, 5) : t;
+}
+
+const seoulParts = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
+
+/** ISO 시각 → 한국 날짜·시각 { date: 'YYYY-MM-DD', time: 'HH:MM' }, 읽을 수 없으면 null */
+function seoulTime(iso) {
+  const d = new Date(iso);
+  if (!iso || Number.isNaN(d.getTime())) return null;
+  const p = Object.fromEntries(seoulParts.formatToParts(d).map(x => [x.type, x.value]));
+  return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
+}
+
+/** 지난 시각을 "방금 / 12분 전 / 3시간 전 / 12월 13일"로 */
+function agoKo(iso, today) {
+  const d = new Date(iso);
+  if (!iso || Number.isNaN(d.getTime())) return '';
+  const min = Math.floor((Date.now() - d.getTime()) / 60000);
+  if (min < 2) return '방금';
+  if (min < 60) return `${min}분 전`;
+  if (min < 24 * 60) return `${Math.floor(min / 60)}시간 전`;
+  return dateKo(seoulTime(iso).date, today);
 }
 
 // ---------- 화면 ----------
@@ -251,6 +305,12 @@ export function createUI(root, handlers) {
         over ? `남은 ${period.daysLeft}일은 아껴 써야 해요` : `남은 ${period.daysLeft}일 동안 하루 ${wonKo(summary.perDayLeft)}씩 쓸 수 있어요`));
     }
 
+    const pending = Number.isInteger(view.pendingReview) && view.pendingReview > 0 && period.isCurrent
+      ? h('p', { class: 'pending-note' },
+        h('span', { class: 'ring', 'aria-hidden': 'true' }),
+        h('span', {}, `공동인지 아직 안 정한 결제가 ${nf.format(view.pendingReview)}건 있어요. 저녁 9시에 정해지면 남은 돈이 줄 수 있어요.`))
+      : null;
+
     const backToNow = period.isCurrent ? null : h('button', { class: 'back-to-now', type: 'button' }, '이번 달로 돌아가기');
     backToNow?.addEventListener('click', () => run(backToNow, null, () => handlers.changeMonth(0)));
 
@@ -263,6 +323,7 @@ export function createUI(root, handlers) {
       h('h1', { class: 'left-number', 'aria-label': `${over ? '초과' : '남은 돈'} ${wonKo(abs)}` }, big),
       h('p', { class: 'left-rest', 'aria-hidden': 'true' }, restLine),
       meta,
+      pending,
       jars(summary),
       splitBar(view, memberIndex),
     );
@@ -322,24 +383,58 @@ export function createUI(root, handlers) {
   }
 
   function splitBar(view, memberIndex) {
+    const nameOf = (id) => view.members.find(m => m.id === id)?.name ?? '';
     const rows = view.summary.byMember.map(b => ({
       ...b,
+      paid: b.paid ?? b.spent,
+      sent: b.sent ?? 0,
+      received: b.received ?? 0,
       index: memberIndex.get(b.memberId) ?? 0,
-      name: view.members.find(m => m.id === b.memberId)?.name ?? '',
+      name: nameOf(b.memberId),
     }));
     const sum = rows.reduce((a, r) => a + Math.max(0, r.spent), 0);
     const label = rows.map(r => `${r.name} ${wonKo(r.spent)}`).join(', ');
+    const moved = rows.some(r => r.sent || r.received);
+
+    const addBtn = h('button', { class: 'text-btn', type: 'button' }, icon('plus', 16), '보낸 돈 기록');
+    addBtn.addEventListener('click', () => openTransferDialog(view));
+
+    // 카드로 낸 돈에서 받은 돈을 빼고 보낸 돈을 더하면 실제로 부담한 돈
+    const detail = (r) => {
+      if (!r.sent && !r.received) return null;
+      const parts = [`결제 ${wonKo(r.paid)}`];
+      if (r.received) parts.push(`받은 돈 −${wonKo(r.received)}`);
+      if (r.sent) parts.push(`보낸 돈 +${wonKo(r.sent)}`);
+      return h('span', { class: 'split-detail' }, parts.join(', '));
+    };
+
+    const transfers = view.transfers || [];
+    const list = transfers.length
+      ? h('ul', { class: 'transfer-list', 'aria-label': '두 사람 사이에 보낸 돈' }, transfers.map(t => {
+        const btn = h('button', { class: 'transfer', type: 'button' },
+          h('span', { class: 'transfer-date' }, dateKo(t.sentOn, view.period.today)),
+          h('span', { class: 'transfer-who' }, `${nameOf(t.fromMemberId)} → ${nameOf(t.toMemberId)}`, t.memo ? h('span', { class: 'transfer-memo' }, t.memo) : null),
+          h('span', { class: 'transfer-amount' }, wonKo(t.amount)),
+        );
+        btn.addEventListener('click', () => openTransferDialog(view, t));
+        return h('li', {}, btn);
+      }))
+      : null;
+
     return h('section', { class: 'split' },
-      h('h2', {}, '누가 얼마나 냈나'),
+      h('div', { class: 'split-head' }, h('h2', {}, moved ? '누가 얼마나 부담했나' : '누가 얼마나 냈나'), addBtn),
       h('div', { class: 'split-bar', role: 'img', 'aria-label': sum ? label : '아직 낸 돈이 없어요' },
         sum ? rows.filter(r => r.spent > 0).map(r => h('div', { style: { flexGrow: String(r.spent), ...{ background: memberStyle(r.index).background } } })) : null,
       ),
-      h('div', { class: 'split-legend', 'aria-hidden': 'true' },
+      h('div', { class: 'split-legend' },
         rows.map(r => h('div', {},
-          h('span', { class: 'dot', style: { background: memberStyle(r.index).background } }),
-          h('span', {}, `${r.name} `, h('b', {}, wonKo(r.spent))),
+          h('span', { class: 'split-name' },
+            h('span', { class: 'dot', style: { background: memberStyle(r.index).background }, 'aria-hidden': 'true' }),
+            h('span', {}, `${r.name} `, h('b', {}, wonKo(r.spent)))),
+          detail(r),
         )),
       ),
+      list,
     );
   }
 
@@ -350,7 +445,7 @@ export function createUI(root, handlers) {
       ? h('ul', { class: 'tx-list' }, txs.map(t => h('li', {}, txRow(t, ctx))))
       : h('div', { class: 'empty' },
         h('b', {}, view.period.isCurrent ? '이번 기간 내역이 아직 없어요' : '이 기간에는 내역이 없어요'),
-        view.period.isCurrent ? '공동생활비 카드로 결제하면 갤럭시 앱이 알아서 넣어요. 아이폰으로 낸 돈은 아래 버튼으로 기록하세요.' : null,
+        view.period.isCurrent ? '갤럭시 앱이 카드 결제 중 공동생활비만 골라 넣어요. 아이폰으로 낸 돈은 아래 버튼으로 기록하세요.' : null,
       );
     return h('section', { class: 'sheet', 'aria-label': '내역' },
       h('div', { class: 'sheet-head' },
@@ -366,7 +461,15 @@ export function createUI(root, handlers) {
     const refund = t.amount < 0;
     const metaParts = [dateKo(t.paidOn, view.period.today), CATEGORY_SHORT[t.category] || ''];
     if (refund) metaParts.push('취소');
-    const btn = h('button', { class: 'tx', type: 'button', 'aria-label': `${t.merchant || '이름 없는 지출'} ${refund ? '환불' : ''} ${wonKo(Math.abs(t.amount))}, ${memberName.get(t.payerId) || ''}, 고치기` },
+    const receipt = view.receipts?.[t.id] || null;
+    const items = receipt ? itemsSummary(receipt) : waitingForItems(t, view);
+    const label = [
+      `${t.merchant || '이름 없는 지출'} ${refund ? '환불' : ''} ${wonKo(Math.abs(t.amount))}`,
+      memberName.get(t.payerId) || '',
+      items?.text || '',
+      receipt ? '품목 보기' : '고치기',
+    ].filter(Boolean).join(', ');
+    const btn = h('button', { class: 'tx', type: 'button', 'aria-label': label },
       h('span', { class: 'who', style: memberStyle(idx), 'aria-hidden': 'true' }, shortName(memberName.get(t.payerId) || '?')),
       h('span', { class: 'tx-main', 'aria-hidden': 'true' },
         h('span', { class: 'tx-merchant' }, t.merchant || '이름 없는 지출'),
@@ -374,11 +477,41 @@ export function createUI(root, handlers) {
           metaParts.filter(Boolean).join(', '),
           t.source === 'auto' ? h('span', { class: 'auto', title: '카드 알림으로 자동 입력' }, ',', icon('bolt', 12), '카드 알림') : null,
         ),
+        items ? items.node : null,
       ),
       h('span', { class: `tx-amount${refund ? ' refund' : ''}`, 'aria-hidden': 'true' }, refund ? `+${nf.format(-t.amount)}` : `−${nf.format(t.amount)}`),
+      receipt ? h('span', { class: 'tx-chev', 'aria-hidden': 'true' }, icon('next', 16)) : null,
     );
-    btn.addEventListener('click', () => openTxDialog(view, t));
+    btn.addEventListener('click', () => (receipt ? openReceiptDialog(view, t, receipt) : openTxDialog(view, t)));
     return btn;
+  }
+
+  /** 붙은 품목 한 줄: [영수증] 한우 불고기 외 6개 (할인은 품목 창에서) */
+  function itemsSummary(receipt) {
+    const goods = (receipt.lines || []).filter(l => l.kind === 'item');
+    if (!goods.length) return null;
+    const kind = receipt.source === 'lottemart' ? '영수증' : '주문';
+    let text = goods[0].name + (goods.length > 1 ? ` 외 ${goods.length - 1}개` : '');
+    return {
+      text: `${kind} 품목 ${text}`,
+      node: h('span', { class: 'tx-items' }, h('span', { class: 'src' }, kind), h('span', { class: 'txt' }, text)),
+    };
+  }
+
+  /** 수집 폰이 곧 품목을 가져올 결제인가: 카드 알림으로 들어온 최근 3일 결제, 수집기가 읽는 가게, 연결된 수집 폰이 그 가게를 켜 둠 */
+  function waitingForItems(t, view) {
+    if (t.source !== 'auto' || !(t.amount > 0) || !view.period.isCurrent) return null;
+    if (!t.paidOn || t.paidOn < addDays(view.period.today, -3)) return null;
+    const store = storeOf(t.merchant);
+    if (!store) return null;
+    const tablets = (view.devices || []).filter(d => d.kind === 'collector' && !d.revoked);
+    const on = tablets.some(d => {
+      const s = d.status?.stores?.[store];
+      return s ? s.enabled !== false && s.state !== 'not_ready' && s.state !== 'disabled' : false;
+    });
+    if (!on) return null;
+    const text = '수집 폰이 품목을 가져올 거예요';
+    return { text, node: h('span', { class: 'tx-items wait' }, h('span', { class: 'ring' }), h('span', { class: 'txt' }, text)) };
   }
 
   function dock({ view }) {
@@ -442,7 +575,7 @@ export function createUI(root, handlers) {
       const save = h('button', { class: 'btn btn-primary', type: 'submit' }, editing ? '고친 내용 저장' : '기록하기');
 
       const form = h('form', { class: 'dialog-form', novalidate: true },
-        editing && tx.source === 'auto' ? h('p', { class: 'hint' }, '공동생활비 카드 알림으로 갤럭시 앱이 넣은 내역이에요. 분류나 낸 사람이 틀렸으면 여기서 고치세요.') : null,
+        editing && tx.source === 'auto' ? h('p', { class: 'hint' }, '갤럭시 앱이 카드 알림을 보고 공동생활비로 넣은 내역이에요. 분류나 낸 사람이 틀렸으면 여기서 고치세요. 개인 결제였다면 갤럭시 내 자산 앱의 저녁 확인에서 개인으로 바꾸면 여기서도 빠져요.') : null,
         h('label', { class: 'field' }, h('span', {}, '금액'), h('div', { class: 'input-wrap' }, amount, h('span', { class: 'unit' }, '원'))),
         h('label', { class: 'field', style: { flexDirection: 'row', alignItems: 'center', gap: '10px', minHeight: '44px' } },
           refund, h('span', { style: { fontSize: '14px', fontWeight: '500', color: 'var(--ink)' } }, '환불·결제 취소예요 (남은 돈이 다시 늘어나요)')),
@@ -485,6 +618,201 @@ export function createUI(root, handlers) {
       if (!editing) setTimeout(() => amount.focus(), 60);
       return form;
     });
+  }
+
+  // ----- 두 사람 사이에 보낸 돈 -----
+
+  function openTransferDialog(view, transfer = null) {
+    const nameOf = (id) => view.members.find(m => m.id === id)?.name ?? '';
+    if (transfer) {
+      openDialog('보낸 돈', (done) => {
+        const errorBox = h('p', { class: 'form-error', role: 'alert' });
+        const del = h('button', { class: 'btn btn-danger', type: 'button' }, '지우기');
+        let armed = false;
+        del.addEventListener('click', async () => {
+          if (!armed) { armed = true; del.textContent = '한 번 더 누르면 지워요'; return; }
+          const ok = await run(del, errorBox, () => handlers.deleteTransfer(transfer.id), '지우지 못했어요. 인터넷 연결을 확인하세요.');
+          if (ok) { done(); toast('보낸 돈 기록을 지웠어요'); }
+        });
+        return h('div', { class: 'dialog-form' },
+          h('p', { class: 'transfer-big' }, wonKo(transfer.amount)),
+          h('p', { class: 'hint' }, `${dateKo(transfer.sentOn, view.period.today)}, ${nameOf(transfer.fromMemberId)} → ${nameOf(transfer.toMemberId)}`),
+          transfer.memo ? h('p', {}, transfer.memo) : null,
+          errorBox,
+          h('div', { class: 'dialog-actions' }, del),
+        );
+      });
+      return;
+    }
+
+    const defaultDate = view.period.isCurrent ? view.period.today : view.period.end;
+    const others = view.members.filter(m => m.id !== view.me?.id);
+    const defaultFrom = (others[0] || view.members[0])?.id;
+    openDialog('보낸 돈 기록', (done) => {
+      const amount = h('input', { class: 'input input-amount', type: 'text', inputmode: 'numeric', autocomplete: 'off', placeholder: '0', 'aria-label': '금액' });
+      amount.addEventListener('input', () => formatAmountInput(amount));
+      const from = segmented('from', view.members.map((m, i) => ({ value: m.id, label: m.name, dot: memberStyle(i).background })), defaultFrom);
+      const many = view.members.length > 2;
+      const to = many ? segmented('to', view.members.map((m, i) => ({ value: m.id, label: m.name, dot: memberStyle(i).background })), view.me?.id) : null;
+      const toText = h('p', { class: 'hint' });
+      const fromId = () => from.querySelector('input:checked')?.value || defaultFrom;
+      const toId = () => (many ? to.querySelector('input:checked')?.value : view.members.find(m => m.id !== fromId())?.id);
+      const updateTo = () => { toText.textContent = many ? '' : `받은 사람: ${nameOf(toId())}`; };
+      from.addEventListener('change', updateTo);
+      updateTo();
+      const sentOn = h('input', { class: 'input', type: 'date', required: true });
+      sentOn.value = defaultDate;
+      const memo = h('input', { class: 'input', type: 'text', maxlength: '100', placeholder: '예: 12월 생활비 반', autocomplete: 'off' });
+
+      const errorBox = h('p', { class: 'form-error', role: 'alert' });
+      const save = h('button', { class: 'btn btn-primary', type: 'submit' }, '기록하기');
+      const form = h('form', { class: 'dialog-form', novalidate: true },
+        h('p', { class: 'hint' }, '한 사람이 카드로 낸 공동생활비를 다른 사람이 계좌로 보내 나눴을 때 적어요. 남은 돈은 바뀌지 않고, 누가 얼마나 부담했는지만 맞춰져요.'),
+        h('label', { class: 'field' }, h('span', {}, '금액'), h('div', { class: 'input-wrap' }, amount, h('span', { class: 'unit' }, '원'))),
+        h('fieldset', { class: 'field' }, h('legend', {}, '누가 보냈나요'), from),
+        many ? h('fieldset', { class: 'field' }, h('legend', {}, '누가 받았나요'), to) : toText,
+        h('label', { class: 'field' }, h('span', {}, '보낸 날'), sentOn),
+        h('label', { class: 'field' }, h('span', {}, '메모 (없어도 돼요)'), memo),
+        errorBox,
+        h('div', { class: 'dialog-actions' }, save),
+      );
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const n = Number(digitsOnly(amount.value));
+        if (!n) { errorBox.textContent = '금액을 넣어 주세요.'; amount.focus(); return; }
+        if (!sentOn.value) { errorBox.textContent = '보낸 날을 골라 주세요.'; return; }
+        if (fromId() === toId()) { errorBox.textContent = '보낸 사람과 받은 사람이 같아요.'; return; }
+        const ok = await run(save, errorBox, () => handlers.addTransfer({
+          amount: n, fromMemberId: fromId(), toMemberId: toId(), sentOn: sentOn.value, memo: memo.value.trim(),
+        }), '기록하지 못했어요. 인터넷 연결을 확인하고 다시 해 보세요.');
+        if (ok) { done(); toast('보낸 돈을 기록했어요'); }
+      });
+      setTimeout(() => amount.focus(), 60);
+      return form;
+    });
+  }
+
+  // ----- 품목 보기 (수집 폰이 붙인 영수증·주문) -----
+
+  function openReceiptDialog(view, tx, receipt) {
+    openDialog(tx.merchant || '이름 없는 지출', (done) => {
+      const lines = receipt.lines || [];
+      const goods = lines.filter(l => l.kind === 'item');
+      const attached = new Map(); // 품목 줄 번호 → 그 품목에 붙은 할인 줄들
+      const loose = [];          // 품목에 붙지 않은 할인·배송비·끝전
+      for (const l of lines) {
+        if (l.kind === 'item') continue;
+        if (l.kind === 'discount' && l.appliesTo && goods.some(g => g.lineNo === l.appliesTo)) {
+          if (!attached.has(l.appliesTo)) attached.set(l.appliesTo, []);
+          attached.get(l.appliesTo).push(l);
+        } else {
+          loose.push(l);
+        }
+      }
+      const attachedSum = [...attached.values()].flat().reduce((a, l) => a + l.amount, 0);
+
+      const when = seoulTime(receipt.purchasedAt);
+      const payer = view.members.find(m => m.id === tx.payerId)?.name;
+      const meta = [
+        when ? `${dateKo(when.date, view.period.today)} ${when.time}` : dateKo(tx.paidOn, view.period.today),
+        payer, CATEGORY_LABEL[tx.category],
+      ].filter(Boolean).join(', ');
+      const from = receipt.source === 'lottemart' ? '스마트영수증' : `${STORE_NAME[receipt.source] || '쇼핑 앱'} 주문 상세`;
+      const otherSeller = receipt.storeLabel && receipt.storeLabel !== tx.merchant;
+
+      const itemList = h('ul', { class: 'r-items' }, goods.map(g => {
+        const qty = g.unitPrice != null && g.quantity != null ? `${nf.format(g.unitPrice)}원 × ${nf.format(g.quantity)}` : null;
+        return h('li', { class: 'r-item' },
+          h('div', { class: 'r-item-main' },
+            h('span', { class: 'r-name' }, g.name),
+            qty ? h('span', { class: 'r-qty' }, qty) : null,
+          ),
+          h('span', { class: 'r-price' }, `${nf.format(g.amount)}원`),
+          (attached.get(g.lineNo) || []).map(d => h('div', { class: 'r-dc' }, h('span', {}, d.name), h('span', {}, `−${nf.format(Math.abs(d.amount))}원`))),
+        );
+      }));
+
+      const sumRow = (name, amount, cls) => h('div', { class: cls || '' }, h('span', {}, name),
+        h('span', {}, `${amount < 0 ? '−' : ''}${nf.format(Math.abs(amount))}원`));
+      const sum = h('div', { class: 'r-sum' },
+        sumRow('상품 합계', receipt.itemsTotal),
+        attachedSum ? sumRow('품목 할인', attachedSum) : null,
+        loose.map(l => sumRow(l.name, l.amount)),
+        sumRow('결제금액', receipt.paidAmount, 'total'),
+      );
+
+      const paper = receipt.source === 'lottemart' ? '영수증' : '주문';
+      const matches = receipt.paidAmount === tx.amount;
+      const check = matches
+        ? h('p', { class: 'r-check' }, `${paper} 결제금액과 이 내역의 금액이 같아요. 남은 돈은 결제금액으로 셉니다.`)
+        : h('p', { class: 'r-check is-off' }, `이 내역은 ${nf.format(tx.amount)}원인데 ${paper}은 ${nf.format(receipt.paidAmount)}원이에요. 내역을 고쳤다면 품목을 지우세요.`);
+
+      const errorBox = h('p', { class: 'form-error', role: 'alert' });
+      const edit = h('button', { class: 'btn btn-quiet', type: 'button' }, '내역 고치기');
+      edit.addEventListener('click', () => { done(); openTxDialog(view, tx); });
+      const drop = h('button', { class: 'btn btn-danger', type: 'button' }, '품목 지우기');
+      let armed = false;
+      drop.addEventListener('click', async () => {
+        if (!armed) { armed = true; drop.textContent = '한 번 더 누르면 지워요'; return; }
+        const ok = await run(drop, errorBox, () => handlers.dismissReceipt(tx.id), '지우지 못했어요. 인터넷 연결을 확인하세요.');
+        if (ok) { done(); toast('품목을 지웠어요. 결제 내역은 그대로예요'); }
+      });
+
+      return h('div', { class: 'receipt' },
+        h('div', { class: 'r-head' },
+          h('p', { class: 'r-amount' }, `${nf.format(tx.amount)}원`),
+          h('p', { class: 'r-meta' }, meta),
+          otherSeller ? h('p', { class: 'r-meta' }, `판매처 ${receipt.storeLabel}`) : null,
+          h('span', { class: 'r-src' }, `${from}에서 가져옴, 품목 ${goods.length}개`),
+        ),
+        itemList,
+        sum,
+        check,
+        errorBox,
+        h('div', { class: 'dialog-actions' }, edit, drop),
+        h('p', { class: 'hint' }, '품목을 지워도 결제 내역은 남아요. 수집 폰도 이 결제의 품목을 다시 가져오지 않아요.'),
+      );
+    });
+  }
+
+  /** 설정의 수집 폰 한 대: 마지막 소식과 가게별 상태 */
+  function tabletCard(d, view, offBtn) {
+    const st = d.status && typeof d.status === 'object' ? d.status : null;
+    const heardAt = d.statusAt || d.lastUsedAt;
+    const quiet = !heardAt || Date.now() - new Date(heardAt).getTime() > COLLECTOR_QUIET_MS;
+    const who = view.members.find(m => m.id === d.memberId)?.name;
+    const last = heardAt ? `마지막 소식 ${agoKo(heardAt, view.period.today)}` : '아직 소식 없음';
+    const counts = [];
+    if (st && Number(st.pending) > 0) counts.push(`품목 기다리는 결제 ${nf.format(st.pending)}건`);
+    if (st && Number(st.unreadable) > 0) counts.push(`못 읽은 결제 ${nf.format(st.unreadable)}건`);
+
+    const stores = st?.stores && typeof st.stores === 'object' ? st.stores : {};
+    const keys = STORE_ORDER.filter(k => stores[k]);
+    const storeList = keys.length
+      ? h('ul', { class: 'store-list' }, keys.map(k => {
+        const s = stores[k] || {};
+        const state = s.state === 'not_ready' || !STORE_STATE[s.state] ? 'not_ready' : (s.enabled === false ? 'disabled' : s.state);
+        const tone = state === 'ok' ? 'ok' : (state === 'disabled' || state === 'not_ready' ? 'off' : 'warn');
+        const okAt = s.last_ok_at ? `, 마지막 성공 ${agoKo(s.last_ok_at, view.period.today)}` : '';
+        return h('li', { class: `store is-${tone}` },
+          h('span', { class: 'store-dot', 'aria-hidden': 'true' }),
+          h('span', { class: 'store-name' }, STORE_NAME[k]),
+          h('span', { class: 'store-state' }, STORE_STATE[state] + (state === 'ok' ? okAt : '')),
+        );
+      }))
+      : null;
+
+    return h('li', { class: 'device device-tablet' },
+      h('div', { class: 'device-row' },
+        h('div', { class: 'device-main' }, h('b', {}, d.label || '연결된 수집 폰'), h('span', {}, [who, last].filter(Boolean).join(', '))),
+        offBtn,
+      ),
+      quiet && heardAt ? h('p', { class: 'device-warn' }, '수집 폰이 2시간 넘게 소식이 없어요. 전원, 와이파이, 수집기 앱이 켜져 있는지 확인하세요.') : null,
+      st?.screen_locked === true ? h('p', { class: 'device-warn' }, '수집 폰에 화면 잠금이 걸려 있어 쇼핑 앱을 열지 못했어요. 수집 폰의 설정 → 잠금 화면 → 화면 잠금 방식을 ‘없음’으로 바꿔 주세요.') : null,
+      !heardAt ? h('p', { class: 'hint' }, '코드를 붙여 넣고 수집기 앱에서 접근성 권한을 켜면 여기에 가게별 상태가 보여요.') : null,
+      counts.length ? h('p', { class: 'device-counts' }, counts.join(', ')) : null,
+      storeList,
+    );
   }
 
   function openSettings(view) {
@@ -531,49 +859,76 @@ export function createUI(root, handlers) {
         if (ok) toast('예산을 저장했어요');
       });
 
-      // 갤럭시 연결
-      const deviceError = h('p', { class: 'form-error', role: 'alert' });
-      const codeArea = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } });
-      const makeCode = h('button', { class: 'btn btn-quiet btn-block', type: 'button' }, '연결 코드 만들기');
-      makeCode.addEventListener('click', async () => {
-        let code = '';
-        const ok = await run(makeCode, deviceError, async () => { code = await handlers.createDeviceCode({ label: '갤럭시 내 자산 앱' }); });
-        if (!ok || !code) return;
-        const copy = h('button', { class: 'btn btn-primary btn-block', type: 'button' }, '코드 복사');
-        copy.addEventListener('click', async () => {
-          try {
-            await navigator.clipboard.writeText(code);
-            toast('복사했어요. 내 자산 앱에 붙여 넣으세요');
-          } catch {
-            toast('복사하지 못했어요. 코드를 길게 눌러 직접 복사하세요', 'error');
-          }
+      // 연결 코드 만들기 (갤럭시 카드 알림용 / 품목 수집 폰용)
+      function codeMaker({ kind, label, buttonText, pasteHint, copiedText }) {
+        const errorBox = h('p', { class: 'form-error', role: 'alert' });
+        const area = h('div', { class: 'code-area' });
+        const make = h('button', { class: 'btn btn-quiet btn-block', type: 'button' }, buttonText);
+        make.addEventListener('click', async () => {
+          let code = '';
+          const ok = await run(make, errorBox, async () => { code = await handlers.createDeviceCode({ label, kind }); });
+          if (!ok || !code) return;
+          const copy = h('button', { class: 'btn btn-primary btn-block', type: 'button' }, '코드 복사');
+          copy.addEventListener('click', async () => {
+            try {
+              await navigator.clipboard.writeText(code);
+              toast(copiedText);
+            } catch {
+              toast('복사하지 못했어요. 코드를 길게 눌러 직접 복사하세요', 'error');
+            }
+          });
+          area.replaceChildren(
+            h('div', { class: 'code-box', 'aria-label': '연결 코드' }, code),
+            copy,
+            h('p', { class: 'hint' }, `${pasteHint} 이 창을 닫으면 코드는 다시 볼 수 없어요. 잃어버리면 새로 만들면 돼요.`),
+          );
+          make.hidden = true;
         });
-        codeArea.replaceChildren(
-          h('div', { class: 'code-box', 'aria-label': '연결 코드' }, code),
-          copy,
-          h('p', { class: 'hint' }, '갤럭시의 내 자산 앱 → 설정 → 공동생활비 가계부 연결에 붙여 넣으세요. 이 창을 닫으면 코드는 다시 볼 수 없어요. 잃어버리면 새로 만들면 돼요.'),
-        );
-        makeCode.hidden = true;
-      });
+        return { nodes: [make, area], errorBox };
+      }
+
+      function offButton(d, errorBox) {
+        const off = h('button', { class: 'btn btn-danger', type: 'button' }, '끊기');
+        let armed = false;
+        off.addEventListener('click', async () => {
+          if (!armed) { armed = true; off.textContent = '정말 끊기'; return; }
+          const ok = await run(off, errorBox, () => handlers.revokeDevice(d.id));
+          if (ok) { toast('연결을 끊었어요'); done(); }
+        });
+        return off;
+      }
 
       const active = (view.devices || []).filter(d => !d.revoked);
-      const deviceList = active.length
-        ? h('ul', { class: 'device-list' }, active.map(d => {
-          const off = h('button', { class: 'btn btn-danger', type: 'button' }, '끊기');
-          let armed = false;
-          off.addEventListener('click', async () => {
-            if (!armed) { armed = true; off.textContent = '정말 끊기'; return; }
-            const ok = await run(off, deviceError, () => handlers.revokeDevice(d.id));
-            if (ok) { toast('연결을 끊었어요'); done(); }
-          });
+      const phones = active.filter(d => d.kind !== 'collector');
+      const tablets = active.filter(d => d.kind === 'collector');
+
+      // 갤럭시 자동 입력
+      const phoneCode = codeMaker({
+        kind: 'card', label: '갤럭시 내 자산 앱', buttonText: '연결 코드 만들기',
+        pasteHint: '갤럭시의 내 자산 앱 → 설정 → 공동생활비 가계부 연결에 붙여 넣으세요.',
+        copiedText: '복사했어요. 내 자산 앱에 붙여 넣으세요',
+      });
+      const phoneList = phones.length
+        ? h('ul', { class: 'device-list' }, phones.map(d => {
           const who = view.members.find(m => m.id === d.memberId)?.name;
-          const last = d.lastUsedAt ? `마지막으로 받은 때 ${dateKo(String(d.lastUsedAt).slice(0, 10), view.period.today)}` : '아직 받은 결제 없음';
+          const last = d.lastUsedAt ? `마지막으로 받은 때 ${dateKo(seoulTime(d.lastUsedAt)?.date, view.period.today)}` : '아직 받은 결제 없음';
+          const waiting = Number.isInteger(d.status?.pending_review) && d.status.pending_review > 0 ? `안 정한 결제 ${nf.format(d.status.pending_review)}건` : null;
           return h('li', { class: 'device' },
-            h('div', { class: 'device-main' }, h('b', {}, d.label || '연결된 기기'), h('span', {}, [who, last].filter(Boolean).join(', '))),
-            off,
+            h('div', { class: 'device-main' }, h('b', {}, d.label || '연결된 기기'), h('span', {}, [who, last, waiting].filter(Boolean).join(', '))),
+            offButton(d, phoneCode.errorBox),
           );
         }))
         : h('p', { class: 'hint' }, '아직 연결된 갤럭시가 없어요.');
+
+      // 품목 수집 폰
+      const tabletCode = codeMaker({
+        kind: 'collector', label: '구매 내역 수집 폰', buttonText: '수집 폰 연결 코드 만들기',
+        pasteHint: '수집 폰의 구매 내역 수집기 앱 첫 화면에 붙여 넣으세요.',
+        copiedText: '복사했어요. 수집 폰의 수집기 앱에 붙여 넣으세요',
+      });
+      const tabletList = tablets.length
+        ? h('ul', { class: 'device-list' }, tablets.map(d => tabletCard(d, view, offButton(d, tabletCode.errorBox))))
+        : h('p', { class: 'hint' }, '아직 연결된 수집 폰이 없어요.');
 
       const signOut = h('button', { class: 'btn btn-quiet btn-block', type: 'button' }, '로그아웃');
       signOut.addEventListener('click', async () => {
@@ -586,11 +941,16 @@ export function createUI(root, handlers) {
         h('div', { class: 'dialog-form', style: { paddingTop: '0' } },
           h('hr', { class: 'divider' }),
           h('h3', { class: 'section-title' }, '갤럭시 자동 입력'),
-          h('p', { class: 'hint' }, '공동생활비 카드로 결제하면 갤럭시의 내 자산 앱이 이 가계부에 바로 넣어요. 연결 코드를 만들어 그 앱에 한 번 붙여 넣으면 돼요.'),
-          deviceList,
-          makeCode,
-          codeArea,
-          deviceError,
+          h('p', { class: 'hint' }, '갤럭시의 내 자산 앱이 카드 결제마다 공동생활비인지 정해서 공동만 이 가계부에 넣어요. 개인 결제는 갤럭시에만 남아요. 연결 코드를 만들어 그 앱에 한 번 붙여 넣으면 돼요.'),
+          phoneList,
+          ...phoneCode.nodes,
+          phoneCode.errorBox,
+          h('hr', { class: 'divider' }),
+          h('h3', { class: 'section-title' }, '품목 수집 폰'),
+          h('p', { class: 'hint' }, '집에 둔 수집 폰이 쇼핑 앱의 영수증·주문 상세를 열어 품목을 그 결제 밑에 붙여요. 수집 폰은 최근 3일 결제의 금액·시각·가게 이름만 읽고, 품목을 붙이는 것 말고는 내역을 바꾸지 못해요. 저녁 8시 30분에는 flex에서 내 출퇴근 시각을 읽어 갤럭시 앱에 넘겨요. 근무 기록은 이 웹앱에 보이지 않아요.'),
+          tabletList,
+          ...tabletCode.nodes,
+          tabletCode.errorBox,
           h('hr', { class: 'divider' }),
           h('p', { class: 'hint' }, `${view.me?.name || ''} 계정으로 들어와 있어요.`),
           signOut,

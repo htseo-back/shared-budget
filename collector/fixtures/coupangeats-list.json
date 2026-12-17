@@ -1,0 +1,662 @@
+{
+ "package": "com.coupang.mobile.eats",
+ "screen": "list",
+ "note": "갤럭시 실기기(2026-12-15)에서 읽은 쿠팡이츠 '주문내역' 화면 구조를 따라 만든 가짜 예시입니다. 주문마다 카드(order_history_previous_card) 하나에 가게·시각(분까지)·금액·'영수증'이 들어 있습니다. 카드의 금액은 쿠팡캐시까지 합친 총 결제금액이라 카드 결제 금액보다 클 수 있습니다. 1월 3일에 같은 가게·같은 금액 주문이 하나 더 있습니다. 모든 값은 지어낸 값입니다.",
+ "root": {
+  "cls": "FrameLayout",
+  "children": [
+   {
+    "cls": "ViewGroup",
+    "id": "com.coupang.mobile.eats:id/mainActivityRootView",
+    "children": [
+     {
+      "cls": "FrameLayout",
+      "id": "com.coupang.mobile.eats:id/home_content",
+      "children": [
+       {
+        "cls": "ViewGroup",
+        "id": "com.coupang.mobile.eats:id/activity_root",
+        "children": [
+         {
+          "cls": "HorizontalScrollView",
+          "id": "com.coupang.mobile.eats:id/order_history_tab_layout",
+          "children": [
+           {
+            "cls": "LinearLayout",
+            "children": [
+             {
+              "cls": "LinearLayout",
+              "desc": "과거 주문 내역",
+              "children": [
+               {
+                "cls": "TextView",
+                "text": "과거 주문 내역"
+               }
+              ]
+             },
+             {
+              "cls": "LinearLayout",
+              "desc": "준비중",
+              "clickable": true,
+              "children": [
+               {
+                "cls": "TextView",
+                "text": "준비중"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "cls": "ViewPager",
+          "id": "com.coupang.mobile.eats:id/viewPager",
+          "scrollable": true,
+          "children": [
+           {
+            "cls": "RecyclerView",
+            "scrollable": true,
+            "children": [
+             {
+              "cls": "FrameLayout",
+              "children": [
+               {
+                "cls": "ViewGroup",
+                "id": "com.coupang.mobile.eats:id/rootView",
+                "children": [
+                 {
+                  "cls": "ViewGroup",
+                  "id": "com.coupang.mobile.eats:id/orderHistoryHeaderView",
+                  "children": [
+                   {
+                    "cls": "ViewGroup",
+                    "id": "com.coupang.mobile.eats:id/headerView",
+                    "clickable": true,
+                    "children": [
+                     {
+                      "cls": "TextView",
+                      "text": "아직 리뷰를 작성하지 않은 주문이 2건 있어요",
+                      "id": "com.coupang.mobile.eats:id/headerText"
+                     }
+                    ]
+                   }
+                  ]
+                 },
+                 {
+                  "cls": "RecyclerView",
+                  "id": "com.coupang.mobile.eats:id/common_main_list",
+                  "scrollable": true,
+                  "children": [
+                   {
+                    "cls": "ViewGroup",
+                    "id": "com.coupang.mobile.eats:id/composeView",
+                    "children": [
+                     {
+                      "cls": "View",
+                      "children": [
+                       {
+                        "cls": "TextView",
+                        "text": "이전에 주문했던 맛집을 추천드려요"
+                       },
+                       {
+                        "cls": "View",
+                        "scrollable": true,
+                        "children": [
+                         {
+                          "cls": "View",
+                          "id": "com.coupang.mobile.eats:id/order_history_carousel_reorder_store_card",
+                          "clickable": true,
+                          "children": [
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "View",
+                              "children": [
+                               {
+                                "cls": "TextView",
+                                "text": "와우회원 배달비 0원"
+                               }
+                              ]
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "TextView",
+                            "text": "시험 치킨 역삼점"
+                           },
+                           {
+                            "cls": "TextView",
+                            "text": "마늘 치킨 세트"
+                           },
+                           {
+                            "cls": "TextView",
+                            "text": "22,300원"
+                           },
+                           {
+                            "cls": "View",
+                            "id": "com.coupang.mobile.eats:id/order_history_carousel_reorder_button",
+                            "clickable": true,
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "재주문하기"
+                             }
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "cls": "View",
+                          "id": "com.coupang.mobile.eats:id/order_history_carousel_reorder_store_card",
+                          "clickable": true,
+                          "children": [
+                           {
+                            "cls": "View",
+                            "children": [
+                             {
+                              "cls": "View",
+                              "children": [
+                               {
+                                "cls": "TextView",
+                                "text": "와우회원 배달비 0원"
+                               }
+                              ]
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "TextView",
+                            "text": "테스트 짬뽕"
+                           },
+                           {
+                            "cls": "TextView",
+                            "text": "짬뽕"
+                           },
+                           {
+                            "cls": "TextView",
+                            "text": "13,000원"
+                           },
+                           {
+                            "cls": "View",
+                            "id": "com.coupang.mobile.eats:id/order_history_carousel_reorder_button",
+                            "clickable": true,
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "재주문하기"
+                             }
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       },
+                       {
+                        "cls": "View",
+                        "id": "com.coupang.mobile.eats:id/order_history_carousel_reorder_ad_mark",
+                        "clickable": true,
+                        "children": [
+                         {
+                          "cls": "TextView",
+                          "text": "광고"
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "cls": "ComposeView",
+                    "id": "com.coupang.mobile.eats:id/previousOrderComposeView",
+                    "children": [
+                     {
+                      "cls": "View",
+                      "children": [
+                       {
+                        "cls": "View",
+                        "children": [
+                         {
+                          "cls": "View",
+                          "id": "com.coupang.mobile.eats:id/order_history_previous_card",
+                          "children": [
+                           {
+                            "cls": "View",
+                            "clickable": true,
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "시험 치킨 역삼점",
+                              "id": "com.coupang.mobile.eats:id/order_history_store_name"
+                             },
+                             {
+                              "cls": "TextView",
+                              "text": "2026-01-10 오후 07:19"
+                             },
+                             {
+                              "cls": "TextView",
+                              "text": "배달 완료"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "ViewFactoryHolder",
+                            "children": [
+                             {
+                              "cls": "ViewGroup",
+                              "children": [
+                               {
+                                "cls": "ViewGroup",
+                                "id": "com.coupang.mobile.eats:id/container",
+                                "clickable": true,
+                                "children": [
+                                 {
+                                  "cls": "LinearLayout",
+                                  "children": [
+                                   {
+                                    "cls": "ViewGroup",
+                                    "id": "com.coupang.mobile.eats:id/mainDishContainer",
+                                    "children": [
+                                     {
+                                      "cls": "TextView",
+                                      "text": "마늘 치킨 세트 외 1개",
+                                      "id": "com.coupang.mobile.eats:id/mainDishName"
+                                     },
+                                     {
+                                      "cls": "LinearLayout",
+                                      "id": "com.coupang.mobile.eats:id/extraTextContainer",
+                                      "children": [
+                                       {
+                                        "cls": "TextView",
+                                        "text": " 22,300원",
+                                        "id": "com.coupang.mobile.eats:id/extraText"
+                                       },
+                                       {
+                                        "cls": "TextView",
+                                        "text": "영수증",
+                                        "id": "com.coupang.mobile.eats:id/order_history_receipt_button"
+                                       }
+                                      ]
+                                     }
+                                    ]
+                                   }
+                                  ]
+                                 }
+                                ]
+                               }
+                              ]
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "id": "com.coupang.mobile.eats:id/order_history_write_review",
+                            "clickable": true,
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "리뷰쓰기"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "TextView",
+                            "text": "리뷰 작성 기간이 20일 남았습니다."
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "cls": "ComposeView",
+                    "id": "com.coupang.mobile.eats:id/previousOrderComposeView",
+                    "children": [
+                     {
+                      "cls": "View",
+                      "children": [
+                       {
+                        "cls": "View",
+                        "children": [
+                         {
+                          "cls": "View",
+                          "id": "com.coupang.mobile.eats:id/order_history_previous_card",
+                          "children": [
+                           {
+                            "cls": "View",
+                            "clickable": true,
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "테스트 버거 삼성점",
+                              "id": "com.coupang.mobile.eats:id/order_history_store_name"
+                             },
+                             {
+                              "cls": "TextView",
+                              "text": "2026-01-10 오후 12:55"
+                             },
+                             {
+                              "cls": "TextView",
+                              "text": "보장시간 내 배달완료"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "ViewFactoryHolder",
+                            "children": [
+                             {
+                              "cls": "ViewGroup",
+                              "children": [
+                               {
+                                "cls": "ViewGroup",
+                                "id": "com.coupang.mobile.eats:id/container",
+                                "clickable": true,
+                                "children": [
+                                 {
+                                  "cls": "LinearLayout",
+                                  "children": [
+                                   {
+                                    "cls": "ViewGroup",
+                                    "id": "com.coupang.mobile.eats:id/mainDishContainer",
+                                    "children": [
+                                     {
+                                      "cls": "TextView",
+                                      "text": "치즈 버거 세트",
+                                      "id": "com.coupang.mobile.eats:id/mainDishName"
+                                     },
+                                     {
+                                      "cls": "LinearLayout",
+                                      "id": "com.coupang.mobile.eats:id/extraTextContainer",
+                                      "children": [
+                                       {
+                                        "cls": "TextView",
+                                        "text": " 8,900원",
+                                        "id": "com.coupang.mobile.eats:id/extraText"
+                                       },
+                                       {
+                                        "cls": "TextView",
+                                        "text": "영수증",
+                                        "id": "com.coupang.mobile.eats:id/order_history_receipt_button"
+                                       }
+                                      ]
+                                     }
+                                    ]
+                                   }
+                                  ]
+                                 }
+                                ]
+                               }
+                              ]
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "id": "com.coupang.mobile.eats:id/order_history_reorder_button",
+                            "clickable": true,
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "재주문하기"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "id": "com.coupang.mobile.eats:id/order_history_write_review",
+                            "clickable": true,
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "리뷰쓰기"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "TextView",
+                            "text": "리뷰 작성 기간이 20일 남았습니다."
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "cls": "ComposeView",
+                    "id": "com.coupang.mobile.eats:id/previousOrderComposeView",
+                    "children": [
+                     {
+                      "cls": "View",
+                      "children": [
+                       {
+                        "cls": "View",
+                        "children": [
+                         {
+                          "cls": "View",
+                          "id": "com.coupang.mobile.eats:id/order_history_previous_card",
+                          "children": [
+                           {
+                            "cls": "View",
+                            "clickable": true,
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "시험 치킨 역삼점",
+                              "id": "com.coupang.mobile.eats:id/order_history_store_name"
+                             },
+                             {
+                              "cls": "TextView",
+                              "text": "2026-01-03 오후 07:21"
+                             },
+                             {
+                              "cls": "TextView",
+                              "text": "배달 완료"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "ViewFactoryHolder",
+                            "children": [
+                             {
+                              "cls": "ViewGroup",
+                              "children": [
+                               {
+                                "cls": "ViewGroup",
+                                "id": "com.coupang.mobile.eats:id/container",
+                                "clickable": true,
+                                "children": [
+                                 {
+                                  "cls": "LinearLayout",
+                                  "children": [
+                                   {
+                                    "cls": "ViewGroup",
+                                    "id": "com.coupang.mobile.eats:id/mainDishContainer",
+                                    "children": [
+                                     {
+                                      "cls": "TextView",
+                                      "text": "마늘 치킨 세트",
+                                      "id": "com.coupang.mobile.eats:id/mainDishName"
+                                     },
+                                     {
+                                      "cls": "LinearLayout",
+                                      "id": "com.coupang.mobile.eats:id/extraTextContainer",
+                                      "children": [
+                                       {
+                                        "cls": "TextView",
+                                        "text": " 22,300원",
+                                        "id": "com.coupang.mobile.eats:id/extraText"
+                                       },
+                                       {
+                                        "cls": "TextView",
+                                        "text": "영수증",
+                                        "id": "com.coupang.mobile.eats:id/order_history_receipt_button"
+                                       }
+                                      ]
+                                     }
+                                    ]
+                                   }
+                                  ]
+                                 }
+                                ]
+                               }
+                              ]
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "id": "com.coupang.mobile.eats:id/order_history_reorder_button",
+                            "clickable": true,
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "재주문하기"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "View",
+                            "id": "com.coupang.mobile.eats:id/order_history_write_review",
+                            "clickable": true,
+                            "children": [
+                             {
+                              "cls": "TextView",
+                              "text": "리뷰쓰기"
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "TextView",
+                            "text": "리뷰 작성 기간이 20일 남았습니다."
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "cls": "LinearLayout",
+      "id": "com.coupang.mobile.eats:id/home_bottom_nav",
+      "children": [
+       {
+        "cls": "RelativeLayout",
+        "id": "com.coupang.mobile.eats:id/home_tab_home",
+        "clickable": true,
+        "children": [
+         {
+          "cls": "LinearLayout",
+          "id": "com.coupang.mobile.eats:id/tabContainer",
+          "children": [
+           {
+            "cls": "TextView",
+            "text": "홈",
+            "id": "com.coupang.mobile.eats:id/tabName"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "cls": "RelativeLayout",
+        "id": "com.coupang.mobile.eats:id/home_tab_search",
+        "clickable": true,
+        "children": [
+         {
+          "cls": "LinearLayout",
+          "id": "com.coupang.mobile.eats:id/tabContainer",
+          "children": [
+           {
+            "cls": "TextView",
+            "text": "검색",
+            "id": "com.coupang.mobile.eats:id/tabName"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "cls": "RelativeLayout",
+        "id": "com.coupang.mobile.eats:id/home_tab_favorite",
+        "clickable": true,
+        "children": [
+         {
+          "cls": "LinearLayout",
+          "id": "com.coupang.mobile.eats:id/tabContainer",
+          "children": [
+           {
+            "cls": "TextView",
+            "text": "즐겨찾기",
+            "id": "com.coupang.mobile.eats:id/tabName"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "cls": "RelativeLayout",
+        "id": "com.coupang.mobile.eats:id/home_tab_orders",
+        "clickable": true,
+        "children": [
+         {
+          "cls": "LinearLayout",
+          "id": "com.coupang.mobile.eats:id/tabContainer",
+          "children": [
+           {
+            "cls": "TextView",
+            "text": "주문내역",
+            "id": "com.coupang.mobile.eats:id/tabName"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "cls": "RelativeLayout",
+        "id": "com.coupang.mobile.eats:id/home_tab_my_eats",
+        "clickable": true,
+        "children": [
+         {
+          "cls": "LinearLayout",
+          "id": "com.coupang.mobile.eats:id/tabContainer",
+          "children": [
+           {
+            "cls": "TextView",
+            "text": "My 이츠",
+            "id": "com.coupang.mobile.eats:id/tabName"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

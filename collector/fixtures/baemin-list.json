@@ -1,0 +1,377 @@
+{
+ "package": "com.sampleapp",
+ "screen": "list",
+ "note": "갤럭시 실기기(2026-12-15)에서 읽은 배민 '주문내역' 웹 화면의 구조를 그대로 따라 만든 가짜 예시입니다. 한 주문의 글자들이 묶음 없이 형제로 이어지고, 날짜에는 시각이 없습니다. 가게·메뉴·금액은 모두 지어낸 값입니다. 1월 10일 9,800원 주문은 하나뿐이고(함께주문 제외), 1월 9일에 같은 금액 주문이 하나 더 있습니다.",
+ "root": {
+  "cls": "FrameLayout",
+  "children": [
+   {
+    "cls": "WebView",
+    "children": [
+     {
+      "cls": "WebView",
+      "scrollable": true,
+      "children": [
+       {
+        "cls": "View",
+        "id": "root",
+        "children": [
+         {
+          "cls": "View",
+          "children": [
+           {
+            "cls": "TextView",
+            "text": "주문내역"
+           },
+           {
+            "cls": "View",
+            "children": [
+             {
+              "cls": "Button",
+              "desc": "장바구니로 이동",
+              "clickable": true
+             },
+             {
+              "cls": "View",
+              "children": [
+               {
+                "cls": "TextView",
+                "text": "1"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "cls": "View",
+          "children": [
+           {
+            "cls": "ViewGroup",
+            "children": [
+             {
+              "cls": "View",
+              "text": "배달・픽업",
+              "id": "r1-trigger-FOOD",
+              "clickable": true
+             },
+             {
+              "cls": "View",
+              "text": "장보기・쇼핑",
+              "id": "r1-trigger-COMMERCE",
+              "clickable": true
+             }
+            ]
+           },
+           {
+            "cls": "View",
+            "id": "r1-swipe",
+            "children": [
+             {
+              "cls": "View",
+              "id": "r1-content-FOOD",
+              "children": [
+               {
+                "cls": "View",
+                "children": [
+                 {
+                  "cls": "View",
+                  "children": [
+                   {
+                    "cls": "View",
+                    "children": [
+                     {
+                      "cls": "Button",
+                      "text": "검색",
+                      "clickable": true
+                     }
+                    ]
+                   },
+                   {
+                    "cls": "Button",
+                    "text": "주소",
+                    "clickable": true
+                   },
+                   {
+                    "cls": "Button",
+                    "text": "조회 기간",
+                    "clickable": true
+                   },
+                   {
+                    "cls": "View",
+                    "children": [
+                     {
+                      "cls": "Button",
+                      "text": "주문 상태·정보",
+                      "clickable": true
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "cls": "View",
+                "clickable": true
+               },
+               {
+                "cls": "Button",
+                "text": "테스트 덮밥집",
+                "clickable": true
+               },
+               {
+                "cls": "View",
+                "children": [
+                 {
+                  "cls": "Button",
+                  "text": "주문상세",
+                  "clickable": true
+                 }
+                ]
+               },
+               {
+                "cls": "TextView",
+                "text": "1. 10 (토)"
+               },
+               {
+                "cls": "TextView",
+                "text": "차슈 덮밥"
+               },
+               {
+                "cls": "TextView",
+                "text": "1개"
+               },
+               {
+                "cls": "TextView",
+                "text": "계란 추가"
+               },
+               {
+                "cls": "TextView",
+                "text": "2개"
+               },
+               {
+                "cls": "TextView",
+                "text": "결제금액"
+               },
+               {
+                "cls": "TextView",
+                "text": "17,900원"
+               },
+               {
+                "cls": "TextView",
+                "text": "9,800원"
+               },
+               {
+                "cls": "TextView",
+                "text": "배달팁 0원"
+               },
+               {
+                "cls": "Button",
+                "text": "리뷰 쓰고 1,000원 할인 받기 (D-2)",
+                "clickable": true
+               },
+               {
+                "cls": "Button",
+                "text": "같은 메뉴 담기",
+                "clickable": true
+               },
+               {
+                "cls": "Button",
+                "text": "바로 주문",
+                "clickable": true
+               },
+               {
+                "cls": "Button",
+                "text": "문의하기",
+                "clickable": true
+               },
+               {
+                "cls": "View",
+                "children": [
+                 {
+                  "cls": "View",
+                  "id": "r9-carousel-control",
+                  "children": [
+                   {
+                    "cls": "View",
+                    "children": [
+                     {
+                      "cls": "View",
+                      "desc": "간단히 포인트 모으고 결제할 때 사용 추가 할인되는 배민포인트 모으기 포인트 모으러 가기",
+                      "clickable": true,
+                      "children": [
+                       {
+                        "cls": "Image",
+                        "desc": "간단히 포인트 모으고 결제할 때 사용 추가 할인되는 배민포인트 모으기 포인트 모으러 가기"
+                       }
+                      ]
+                     }
+                    ]
+                   },
+                   {
+                    "cls": "Button",
+                    "text": "자동 슬라이드 쇼 중지",
+                    "clickable": true
+                   },
+                   {
+                    "cls": "Button",
+                    "desc": "이전",
+                    "clickable": true
+                   },
+                   {
+                    "cls": "Button",
+                    "desc": "다음",
+                    "clickable": true
+                   }
+                  ]
+                 }
+                ]
+               },
+               {
+                "cls": "View",
+                "clickable": true
+               },
+               {
+                "cls": "Button",
+                "text": "시험 분식 강남점",
+                "clickable": true
+               },
+               {
+                "cls": "View",
+                "children": [
+                 {
+                  "cls": "Button",
+                  "text": "주문상세",
+                  "clickable": true
+                 }
+                ]
+               },
+               {
+                "cls": "TextView",
+                "text": "1. 9 (금)"
+               },
+               {
+                "cls": "TextView",
+                "text": "떡볶이"
+               },
+               {
+                "cls": "TextView",
+                "text": "1개"
+               },
+               {
+                "cls": "TextView",
+                "text": "김밥"
+               },
+               {
+                "cls": "TextView",
+                "text": "2개"
+               },
+               {
+                "cls": "TextView",
+                "text": "결제금액"
+               },
+               {
+                "cls": "TextView",
+                "text": "9,800원"
+               },
+               {
+                "cls": "TextView",
+                "text": "배달팁 0원"
+               },
+               {
+                "cls": "Button",
+                "text": "리뷰 쓰기 (D-1)",
+                "clickable": true
+               },
+               {
+                "cls": "Button",
+                "text": "같은 메뉴 담기",
+                "clickable": true
+               },
+               {
+                "cls": "Button",
+                "text": "바로 주문",
+                "clickable": true
+               },
+               {
+                "cls": "View",
+                "clickable": true
+               },
+               {
+                "cls": "Button",
+                "text": "함께 시험 버거",
+                "clickable": true
+               },
+               {
+                "cls": "View",
+                "children": [
+                 {
+                  "cls": "Button",
+                  "text": "주문상세",
+                  "clickable": true
+                 }
+                ]
+               },
+               {
+                "cls": "TextView",
+                "text": "1. 10 (토)함께주문"
+               },
+               {
+                "cls": "TextView",
+                "text": "치즈 버거 세트"
+               },
+               {
+                "cls": "TextView",
+                "text": "1개"
+               },
+               {
+                "cls": "TextView",
+                "text": "함께주문 멤버의 메뉴 총 2개"
+               },
+               {
+                "cls": "TextView",
+                "text": "결제금액"
+               },
+               {
+                "cls": "TextView",
+                "text": "10,800원"
+               },
+               {
+                "cls": "TextView",
+                "text": "9,800원"
+               },
+               {
+                "cls": "TextView",
+                "text": "배달팁 0원"
+               },
+               {
+                "cls": "Button",
+                "text": "같은 메뉴 담기",
+                "clickable": true
+               },
+               {
+                "cls": "Button",
+                "text": "바로 주문",
+                "clickable": true
+               },
+               {
+                "cls": "TextView",
+                "text": "주소에서 먼 가게예요"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

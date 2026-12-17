@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">구매 내역 수집기</string>
+    <string name="accessibility_description">집에 둔 수집 폰이 쇼핑 앱의 영수증·주문 화면과 flex의 내 근무·휴가 시간을 읽어 공동생활비 장부에 보내요. 글자를 입력하거나 결제·삭제·출퇴근·등록 버튼을 누르지 않아요.</string>
+    <style name="WakeTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:windowDisablePreview">true</item>
+        <item name="android:backgroundDimEnabled">false</item>
+    </style>
+</resources>
