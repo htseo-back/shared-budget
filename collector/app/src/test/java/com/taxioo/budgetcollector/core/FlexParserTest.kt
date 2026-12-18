@@ -14,6 +14,36 @@ class FlexParserTest {
     @Test fun fixturesLoadBoundsWithoutChangingOlderFixtures() {
         assertEquals(Bounds(0, 0, 1248, 1972), Fixtures.load("flex-home").bounds)
         assertNull(Fixtures.load("lottemart-detail").bounds)
+        assertTrue(Fixtures.load("flex-schedule").nodes().all { it.visible })
+        assertTrue(ScreenNode().visible)
+    }
+
+    @Test fun offscreenDayCannotEndThePrefixOrContributeLeave() {
+        val root = Fixtures.load("flex-schedule-pager")
+        val hidden = root.nodes().single { !it.visible }
+        val boundaries = root.nodes().filter { it.label == FlexScreen.COLLEAGUES }
+        assertEquals(2, boundaries.size)
+        assertTrue(boundaries.first() in hidden.nodes())
+
+        val prefix = FlexScreen.ownPrefix(root)
+        assertSame(boundaries.last(), prefix.last())
+        assertTrue(hidden.nodes().none { it in prefix })
+        assertEquals(1, prefix.count { it.label == FlexScreen.MINE })
+        for (label in listOf("휴가 (연차)", "하루 종일", "가상동료가", "가상동료나", "동료가", "동료나"))
+            assertFalse(prefix.any { it.label == label })
+        assertEquals(listOf(WorkLeave.Timed(time("2027-01-12T14:00:00+09:00"), time("2027-01-12T18:00:00+09:00"))),
+            FlexParser.leaves(root, today))
+    }
+
+    @Test fun invisibleHeadingAndFieldsAreSkippedWithinTheVisibleDay() {
+        val root = ScreenNode(children = listOf(
+            ScreenNode(text = FlexScreen.MINE), ScreenNode(text = "2", visible = false), ScreenNode(text = "1"),
+            ScreenNode(text = FlexScreen.COLLEAGUES, visible = false),
+            ScreenNode(children = listOf(ScreenNode(viewId = "value", text = "휴가"),
+                ScreenNode(text = "미정", visible = false), ScreenNode(text = "하루 종일"))),
+            ScreenNode(text = FlexScreen.COLLEAGUES)))
+        assertSame(root.children.last(), FlexScreen.ownPrefix(root).last())
+        assertEquals(listOf(WorkLeave.AllDay), FlexParser.leaves(root, today))
     }
 
     @Test fun onlyMyLeaveIsReadAndColleaguesAreNotTraversed() {

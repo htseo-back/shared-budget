@@ -6,16 +6,17 @@ import java.time.LocalTime
 import java.time.OffsetDateTime
 import java.time.temporal.ChronoUnit
 
-/** A bounded traversal: nothing after the colleagues heading is inspected by flex readers. */
+/** Skip hidden subtrees and stop at the first visible colleagues heading. */
 object FlexScreen {
     const val MINE = "내 일정"
     const val COLLEAGUES = "동료 일정"
     fun isHeading(node: ScreenNode, title: String) =
-        Regex("${compact(title)}\\d*").matches(compact(node.label))
+        node.visible && Regex("${compact(title)}\\d*").matches(compact(node.label))
 
     fun ownPrefix(root: ScreenNode): List<ScreenNode> {
         val result = mutableListOf<ScreenNode>()
         fun visit(node: ScreenNode): Boolean {
+            if (!node.visible) return false
             result += node
             if (isHeading(node, COLLEAGUES)) return true
             for (child in node.children) if (visit(child)) return true
@@ -25,7 +26,7 @@ object FlexScreen {
         return result
     }
 
-    fun labels(root: ScreenNode) = ownPrefix(root).filter { it.children.isEmpty() || it.clickable }
+    fun labels(root: ScreenNode) = ownPrefix(root).filter { node -> node.clickable || node.children.none { it.visible } }
         .flatMap { listOfNotNull(it.text, it.desc) }.map { it.trim() }.filter { it.isNotEmpty() }
 
     fun expected(root: ScreenNode?, title: String): Boolean {
@@ -66,20 +67,20 @@ object FlexParser {
         if (first < 0 || last <= first) return null
         val own = prefix.subList(first + 1, last)
         val values = own.filter { it.viewId?.substringAfterLast('/') == "value" }
+        // Match adjacent fields in the same item, just as in a snapshot pruned at capture.
+        fun nextField(node: ScreenNode): ScreenNode? {
+            val parent = prefix.firstOrNull { node in it.children } ?: return null
+            val siblings = parent.children.filter { it.visible }
+            return siblings.getOrNull(siblings.indexOf(node) + 1)?.takeIf { it in own }
+        }
         val heading = prefix[first]
-        val group = prefix.firstOrNull { candidate -> candidate.children.any { it === heading } }
         val count = compact(heading.label).removePrefix("내일정").toIntOrNull()
-            ?: group?.let { parent ->
-                parent.children.getOrNull(parent.children.indexOf(heading) + 1)?.takeIf { it in own }?.label?.toIntOrNull()
-            }
+            ?: nextField(heading)?.label?.toIntOrNull()
         if (count != null && values.size != count) return null
         val result = mutableListOf<WorkLeave>()
         for (value in values) {
             if (!value.label.trim().startsWith("휴가")) continue
-            val parent = prefix.firstOrNull { candidate -> candidate.children.any { it === value } } ?: return null
-            // Use the adjacent value in this very item; never borrow a time from another event.
-            val index = parent.children.indexOf(value)
-            val time = parent.children.getOrNull(index + 1)?.takeIf { it in own }?.label?.trim() ?: return null
+            val time = nextField(value)?.label?.trim() ?: return null
             val leave = if (compact(time) == "하루종일") WorkLeave.AllDay else {
                 val range = range(time, today) ?: return null
                 WorkLeave.Timed(range.first, range.second)

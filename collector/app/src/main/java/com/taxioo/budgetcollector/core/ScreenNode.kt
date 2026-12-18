@@ -7,6 +7,7 @@ class ScreenNode(
     val scrollable: Boolean = false, val checkable: Boolean = false,
     val editable: Boolean = false, val children: List<ScreenNode> = emptyList(),
     val bounds: Bounds? = null,
+    val visible: Boolean = true,
 ) {
     val label: String get() = text?.takeIf { it.isNotBlank() } ?: desc.orEmpty()
     fun nodes(): List<ScreenNode> = listOf(this) + children.flatMap { it.nodes() }

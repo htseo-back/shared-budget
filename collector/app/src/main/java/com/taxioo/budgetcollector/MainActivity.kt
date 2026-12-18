@@ -2,11 +2,13 @@ package com.taxioo.budgetcollector
 
 import android.app.Activity
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.text.InputType
+import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
@@ -34,8 +36,25 @@ class MainActivity : Activity() {
         super.onCreate(state)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         store = Store(this)
-        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        setContentView(ScrollView(this).apply { addView(content) })
+        val gap = (16 * resources.displayMetrics.density).toInt()
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(gap, gap / 2, gap, gap) }
+        // Android 15+ draws apps under the status and navigation bars: keep the last buttons and messages above them.
+        setContentView(ScrollView(this).apply {
+            addView(content)
+            clipToPadding = false
+            setOnApplyWindowInsetsListener { view, insets ->
+                if (Build.VERSION.SDK_INT >= 30) {
+                    val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                    val ime = insets.getInsets(WindowInsets.Type.ime())
+                    view.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
+                } else {
+                    @Suppress("DEPRECATION")
+                    view.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop,
+                        insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
+                }
+                insets
+            }
+        })
         fun text(value: String) = TextView(this).apply { text = value; content.addView(this) }
         fun button(value: String, action: () -> Unit) = Button(this).apply {
             text = value; setOnClickListener { action() }; content.addView(this)

@@ -1,0 +1,1171 @@
+{
+ "package": "team.flex.app",
+ "screen": "schedule",
+ "note": "flex-schedule.json의 일정 목록을 날짜별 ViewPager로 감싼 가짜 예시입니다. 화면 밖의 전날 페이지(종일 휴가, 근무 줄 없음)가 먼저 붙어 있고, 화면에 보이는 2027-01-12 페이지에는 근무 줄과 오후 반차가 있습니다. 동료 이름과 일정은 모두 지어낸 값입니다.",
+ "root": {
+  "cls": "FrameLayout",
+  "b": [
+   0,
+   0,
+   1248,
+   1972
+  ],
+  "children": [
+   {
+    "cls": "LinearLayout",
+    "b": [
+     0,
+     0,
+     1248,
+     1972
+    ],
+    "children": [
+     {
+      "cls": "FrameLayout",
+      "id": "android:id/content",
+      "b": [
+       0,
+       110,
+       1248,
+       1933
+      ],
+      "children": [
+       {
+        "cls": "ViewGroup",
+        "b": [
+         0,
+         110,
+         1248,
+         1933
+        ],
+        "children": [
+         {
+          "cls": "ViewPager",
+          "id": "team.flex.app:id/viewPager",
+          "b": [
+           0,
+           110,
+           1248,
+           1770
+          ],
+          "children": [
+           {
+            "cls": "RecyclerView",
+            "scrollable": true,
+            "b": [
+             0,
+             110,
+             1248,
+             1770
+            ],
+            "children": [
+             {
+              "cls": "ViewGroup",
+              "b": [
+               0,
+               110,
+               1248,
+               1770
+              ],
+              "children": [
+               {
+                "cls": "TextView",
+                "id": "team.flex.app:id/title",
+                "text": "2027년 1월",
+                "b": [
+                 0,
+                 163,
+                 400,
+                 324
+                ]
+               },
+               {
+                "cls": "ImageView",
+                "id": "team.flex.app:id/2131364007",
+                "clickable": true,
+                "b": [
+                 916,
+                 207,
+                 990,
+                 281
+                ]
+               },
+               {
+                "cls": "ImageView",
+                "id": "team.flex.app:id/2131362663",
+                "clickable": true,
+                "b": [
+                 1016,
+                 207,
+                 1090,
+                 281
+                ]
+               },
+               {
+                "cls": "ImageView",
+                "id": "team.flex.app:id/2131363960",
+                "clickable": true,
+                "b": [
+                 1116,
+                 207,
+                 1190,
+                 281
+                ]
+               },
+               {
+                "cls": "ScrollView",
+                "id": "team.flex.app:id/2131362334",
+                "scrollable": true,
+                "b": [
+                 0,
+                 324,
+                 1248,
+                 1770
+                ],
+                "children": [
+                 {
+                  "cls": "ViewPager",
+                  "id": "team.flex.app:id/weeklyViewPager",
+                  "clickable": true,
+                  "scrollable": true,
+                  "b": [
+                   0,
+                   326,
+                   1248,
+                   489
+                  ]
+                 },
+                 {
+                  "cls": "ViewPager",
+                  "scrollable": true,
+                  "b": [
+                   0,
+                   558,
+                   1248,
+                   1770
+                  ],
+                  "children": [
+                   {
+                    "cls": "RecyclerView",
+                    "scrollable": true,
+                    "b": [
+                     0,
+                     558,
+                     1248,
+                     1770
+                    ],
+                    "children": [
+                     {
+                      "cls": "ViewGroup",
+                      "visible": false,
+                      "b": [
+                       -1248,
+                       558,
+                       0,
+                       1770
+                      ],
+                      "children": [
+                       {
+                        "cls": "RecyclerView",
+                        "id": "team.flex.app:id/recyclerView",
+                        "scrollable": true,
+                        "b": [
+                         -1248,
+                         558,
+                         0,
+                         1770
+                        ],
+                        "children": [
+                         {
+                          "cls": "ViewGroup",
+                          "b": [
+                           -1248,
+                           558,
+                           0,
+                           667
+                          ],
+                          "children": [
+                           {
+                            "cls": "TextView",
+                            "id": "team.flex.app:id/title",
+                            "text": "내 일정",
+                            "b": [
+                             -1185,
+                             558,
+                             -1035,
+                             667
+                            ]
+                           },
+                           {
+                            "cls": "TextView",
+                            "id": "team.flex.app:id/2131362339",
+                            "text": "1",
+                            "b": [
+                             -1019,
+                             584,
+                             -994,
+                             641
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "cls": "ViewGroup",
+                          "clickable": true,
+                          "b": [
+                           -1248,
+                           667,
+                           0,
+                           794
+                          ],
+                          "children": [
+                           {
+                            "cls": "TextView",
+                            "id": "team.flex.app:id/value",
+                            "text": "휴가 (연차)",
+                            "b": [
+                             -1117,
+                             728,
+                             -862,
+                             791
+                            ]
+                           },
+                           {
+                            "cls": "TextView",
+                            "id": "team.flex.app:id/2131363952",
+                            "text": "하루 종일",
+                            "b": [
+                             -840,
+                             728,
+                             -410,
+                             791
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "cls": "ViewGroup",
+                          "b": [
+                           -1248,
+                           850,
+                           0,
+                           959
+                          ],
+                          "children": [
+                           {
+                            "cls": "TextView",
+                            "id": "team.flex.app:id/title",
+                            "text": "동료 일정",
+                            "b": [
+                             -1185,
+                             850,
+                             -1035,
+                             959
+                            ]
+                           },
+                           {
+                            "cls": "TextView",
+                            "id": "team.flex.app:id/2131362339",
+                            "text": "2",
+                            "b": [
+                             -1019,
+                             876,
+                             -994,
+                             933
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "cls": "ViewGroup",
+                          "clickable": true,
+                          "b": [
+                           -1248,
+                           959,
+                           0,
+                           1086
+                          ],
+                          "children": [
+                           {
+                            "cls": "TextView",
+                            "id": "team.flex.app:id/2131363071",
+                            "text": "가상동료가",
+                            "b": [
+                             -1185,
+                             964,
+                             -920,
+                             1019
+                            ]
+                           },
+                           {
+                            "cls": "TextView",
+                            "id": "team.flex.app:id/value",
+                            "text": "외근",
+                            "b": [
+                             -1117,
+                             1020,
+                             -862,
+                             1083
+                            ]
+                           },
+                           {
+                            "cls": "TextView",
+                            "id": "team.flex.app:id/2131363952",
+                            "text": "오전 10:00 - 오전 11:00",
+                            "b": [
+                             -840,
+                             1020,
+                             -410,
+                             1083
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "cls": "ViewGroup",
+                          "clickable": true,
+                          "b": [
+                           -1248,
+                           1100,
+                           0,
+                           1227
+                          ],
+                          "children": [
+                           {
+                            "cls": "TextView",
+                            "id": "team.flex.app:id/2131363071",
+                            "text": "가상동료나",
+                            "b": [
+                             -1185,
+                             1105,
+                             -920,
+                             1160
+                            ]
+                           },
+                           {
+                            "cls": "TextView",
+                            "id": "team.flex.app:id/value",
+                            "text": "휴가",
+                            "b": [
+                             -1117,
+                             1161,
+                             -862,
+                             1224
+                            ]
+                           },
+                           {
+                            "cls": "TextView",
+                            "id": "team.flex.app:id/2131363952",
+                            "text": "오전 9:00 - 오후 1:00",
+                            "b": [
+                             -840,
+                             1161,
+                             -410,
+                             1224
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     },
+                     {
+                      "cls": "ViewGroup",
+                      "b": [
+                       0,
+                       558,
+                       1248,
+                       1770
+                      ],
+                      "children": [
+                       {
+                        "cls": "RecyclerView",
+                        "id": "team.flex.app:id/recyclerView",
+                        "scrollable": true,
+                        "b": [
+                         0,
+                         558,
+                         1248,
+                         1770
+                        ],
+                        "children": [
+                         {
+                          "cls": "ViewGroup",
+                          "clickable": true,
+                          "b": [
+                           0,
+                           558,
+                           1248,
+                           743
+                          ],
+                          "children": [
+                           {
+                            "cls": "ViewGroup",
+                            "id": "team.flex.app:id/2131363377",
+                            "b": [
+                             63,
+                             611,
+                             1206,
+                             690
+                            ],
+                            "children": [
+                             {
+                              "cls": "CardView",
+                              "id": "team.flex.app:id/2131362165",
+                              "b": [
+                               63,
+                               611,
+                               1143,
+                               690
+                              ],
+                              "children": [
+                               {
+                                "cls": "ViewGroup",
+                                "b": [
+                                 63,
+                                 611,
+                                 1143,
+                                 690
+                                ],
+                                "children": [
+                                 {
+                                  "cls": "ImageView",
+                                  "id": "team.flex.app:id/icon",
+                                  "b": [
+                                   89,
+                                   627,
+                                   136,
+                                   674
+                                  ]
+                                 },
+                                 {
+                                  "cls": "TextView",
+                                  "id": "team.flex.app:id/2131363381",
+                                  "text": "3시간 30분",
+                                  "b": [
+                                   152,
+                                   619,
+                                   330,
+                                   682
+                                  ]
+                                 },
+                                 {
+                                  "cls": "TextView",
+                                  "id": "team.flex.app:id/2131363380",
+                                  "text": "근무중",
+                                  "b": [
+                                   341,
+                                   624,
+                                   448,
+                                   677
+                                  ]
+                                 }
+                                ]
+                               }
+                              ]
+                             },
+                             {
+                              "cls": "ImageView",
+                              "b": [
+                               1143,
+                               619,
+                               1206,
+                               682
+                              ]
+                             }
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "cls": "ViewGroup",
+                          "b": [
+                           0,
+                           767,
+                           1248,
+                           876
+                          ],
+                          "children": [
+                           {
+                            "cls": "TextView",
+                            "id": "team.flex.app:id/title",
+                            "text": "내 일정",
+                            "b": [
+                             63,
+                             767,
+                             178,
+                             876
+                            ]
+                           },
+                           {
+                            "cls": "TextView",
+                            "id": "team.flex.app:id/2131362339",
+                            "text": "1",
+                            "b": [
+                             194,
+                             793,
+                             220,
+                             850
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "cls": "ViewGroup",
+                          "clickable": true,
+                          "b": [
+                           0,
+                           876,
+                           1248,
+                           1003
+                          ],
+                          "children": [
+                           {
+                            "cls": "LinearLayout",
+                            "id": "team.flex.app:id/2131362574",
+                            "b": [
+                             63,
+                             896,
+                             1185,
+                             969
+                            ],
+                            "children": [
+                             {
+                              "cls": "ViewGroup",
+                              "id": "team.flex.app:id/2131363462",
+                              "b": [
+                               63,
+                               896,
+                               1185,
+                               969
+                              ],
+                              "children": [
+                               {
+                                "cls": "ImageView",
+                                "id": "team.flex.app:id/icon",
+                                "b": [
+                                 63,
+                                 909,
+                                 110,
+                                 956
+                                ]
+                               },
+                               {
+                                "cls": "TextView",
+                                "id": "team.flex.app:id/value",
+                                "text": "휴가",
+                                "b": [
+                                 131,
+                                 901,
+                                 208,
+                                 964
+                                ]
+                               },
+                               {
+                                "cls": "TextView",
+                                "id": "team.flex.app:id/2131363952",
+                                "text": "오후 2:00 - 오후 6:00",
+                                "b": [
+                                 234,
+                                 902,
+                                 654,
+                                 964
+                                ]
+                               }
+                              ]
+                             }
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "cls": "FrameLayout",
+                          "b": [
+                           0,
+                           1056,
+                           1248,
+                           1059
+                          ],
+                          "children": [
+                           {
+                            "cls": "View",
+                            "id": "team.flex.app:id/divider",
+                            "b": [
+                             63,
+                             1056,
+                             1248,
+                             1059
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "cls": "ViewGroup",
+                          "b": [
+                           0,
+                           1112,
+                           1248,
+                           1221
+                          ],
+                          "children": [
+                           {
+                            "cls": "TextView",
+                            "id": "team.flex.app:id/title",
+                            "text": "동료 일정",
+                            "b": [
+                             63,
+                             1112,
+                             213,
+                             1221
+                            ]
+                           },
+                           {
+                            "cls": "TextView",
+                            "id": "team.flex.app:id/2131362339",
+                            "text": "2",
+                            "b": [
+                             229,
+                             1138,
+                             254,
+                             1195
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "cls": "ViewGroup",
+                          "clickable": true,
+                          "b": [
+                           0,
+                           1221,
+                           1248,
+                           1504
+                          ],
+                          "children": [
+                           {
+                            "cls": "ViewGroup",
+                            "id": "team.flex.app:id/avatarView",
+                            "b": [
+                             63,
+                             1247,
+                             189,
+                             1373
+                            ],
+                            "children": [
+                             {
+                              "cls": "ImageView",
+                              "id": "team.flex.app:id/2131362019",
+                              "b": [
+                               63,
+                               1247,
+                               189,
+                               1373
+                              ]
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "TextView",
+                            "id": "team.flex.app:id/2131363071",
+                            "text": "동료가",
+                            "b": [
+                             221,
+                             1279,
+                             330,
+                             1342
+                            ]
+                           },
+                           {
+                            "cls": "LinearLayout",
+                            "id": "team.flex.app:id/2131362574",
+                            "b": [
+                             63,
+                             1405,
+                             1185,
+                             1478
+                            ],
+                            "children": [
+                             {
+                              "cls": "ViewGroup",
+                              "id": "team.flex.app:id/2131363462",
+                              "b": [
+                               63,
+                               1405,
+                               1185,
+                               1478
+                              ],
+                              "children": [
+                               {
+                                "cls": "ImageView",
+                                "id": "team.flex.app:id/icon",
+                                "b": [
+                                 63,
+                                 1418,
+                                 110,
+                                 1465
+                                ]
+                               },
+                               {
+                                "cls": "TextView",
+                                "id": "team.flex.app:id/value",
+                                "text": "휴가",
+                                "b": [
+                                 131,
+                                 1410,
+                                 208,
+                                 1473
+                                ]
+                               },
+                               {
+                                "cls": "TextView",
+                                "id": "team.flex.app:id/2131363952",
+                                "text": "하루 종일",
+                                "b": [
+                                 234,
+                                 1411,
+                                 654,
+                                 1473
+                                ]
+                               }
+                              ]
+                             }
+                            ]
+                           }
+                          ]
+                         },
+                         {
+                          "cls": "ViewGroup",
+                          "clickable": true,
+                          "b": [
+                           0,
+                           1571,
+                           1248,
+                           1854
+                          ],
+                          "children": [
+                           {
+                            "cls": "ViewGroup",
+                            "id": "team.flex.app:id/avatarView",
+                            "b": [
+                             63,
+                             1597,
+                             189,
+                             1723
+                            ],
+                            "children": [
+                             {
+                              "cls": "ImageView",
+                              "id": "team.flex.app:id/2131362019",
+                              "b": [
+                               63,
+                               1597,
+                               189,
+                               1723
+                              ]
+                             }
+                            ]
+                           },
+                           {
+                            "cls": "TextView",
+                            "id": "team.flex.app:id/2131363071",
+                            "text": "동료나",
+                            "b": [
+                             221,
+                             1629,
+                             330,
+                             1692
+                            ]
+                           },
+                           {
+                            "cls": "LinearLayout",
+                            "id": "team.flex.app:id/2131362574",
+                            "b": [
+                             63,
+                             1755,
+                             1185,
+                             1828
+                            ],
+                            "children": [
+                             {
+                              "cls": "ViewGroup",
+                              "id": "team.flex.app:id/2131363462",
+                              "b": [
+                               63,
+                               1755,
+                               1185,
+                               1828
+                              ],
+                              "children": [
+                               {
+                                "cls": "ImageView",
+                                "id": "team.flex.app:id/icon",
+                                "b": [
+                                 63,
+                                 1768,
+                                 110,
+                                 1815
+                                ]
+                               },
+                               {
+                                "cls": "TextView",
+                                "id": "team.flex.app:id/value",
+                                "text": "외근",
+                                "b": [
+                                 131,
+                                 1760,
+                                 208,
+                                 1823
+                                ]
+                               },
+                               {
+                                "cls": "TextView",
+                                "id": "team.flex.app:id/2131363952",
+                                "text": "오전 9:00 - 오후 8:00",
+                                "b": [
+                                 234,
+                                 1761,
+                                 654,
+                                 1823
+                                ]
+                               }
+                              ]
+                             }
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "cls": "CardView",
+          "id": "team.flex.app:id/2131362165",
+          "clickable": true,
+          "b": [
+           0,
+           1833,
+           1248,
+           1933
+          ],
+          "children": [
+           {
+            "cls": "ViewGroup",
+            "b": [
+             0,
+             1833,
+             1248,
+             1933
+            ],
+            "children": [
+             {
+              "cls": "ViewGroup",
+              "b": [
+               63,
+               1844,
+               313,
+               1933
+              ],
+              "children": [
+               {
+                "cls": "TextView",
+                "id": "team.flex.app:id/2131363950",
+                "text": "3시간 30분",
+                "b": [
+                 63,
+                 1868,
+                 255,
+                 1933
+                ]
+               },
+               {
+                "cls": "ImageView",
+                "b": [
+                 266,
+                 1879,
+                 313,
+                 1926
+                ]
+               }
+              ]
+             },
+             {
+              "cls": "Button",
+              "id": "team.flex.app:id/button",
+              "text": "정시 퇴근\n4시간 30분 남음",
+              "clickable": true,
+              "b": [
+               833,
+               1865,
+               1185,
+               1933
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "cls": "FrameLayout",
+          "id": "team.flex.app:id/2131362087",
+          "b": [
+           0,
+           1770,
+           1248,
+           1933
+          ],
+          "children": [
+           {
+            "cls": "ViewGroup",
+            "b": [
+             0,
+             1770,
+             1248,
+             1933
+            ],
+            "children": [
+             {
+              "cls": "FrameLayout",
+              "id": "team.flex.app:id/2131364007",
+              "desc": "오늘",
+              "clickable": true,
+              "b": [
+               0,
+               1770,
+               312,
+               1933
+              ],
+              "children": [
+               {
+                "cls": "FrameLayout",
+                "b": [
+                 124,
+                 1796,
+                 187,
+                 1859
+                ],
+                "children": [
+                 {
+                  "cls": "ImageView",
+                  "b": [
+                   124,
+                   1796,
+                   187,
+                   1859
+                  ]
+                 }
+                ]
+               },
+               {
+                "cls": "ViewGroup",
+                "b": [
+                 120,
+                 1864,
+                 190,
+                 1933
+                ],
+                "children": [
+                 {
+                  "cls": "TextView",
+                  "text": "오늘",
+                  "b": [
+                   120,
+                   1864,
+                   190,
+                   1912
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "cls": "FrameLayout",
+              "id": "team.flex.app:id/2131363671",
+              "desc": "일정",
+              "b": [
+               312,
+               1770,
+               624,
+               1933
+              ],
+              "children": [
+               {
+                "cls": "FrameLayout",
+                "b": [
+                 436,
+                 1796,
+                 499,
+                 1859
+                ],
+                "children": [
+                 {
+                  "cls": "ImageView",
+                  "b": [
+                   436,
+                   1796,
+                   499,
+                   1859
+                  ]
+                 }
+                ]
+               },
+               {
+                "cls": "ViewGroup",
+                "b": [
+                 432,
+                 1864,
+                 502,
+                 1933
+                ],
+                "children": [
+                 {
+                  "cls": "TextView",
+                  "text": "일정",
+                  "b": [
+                   432,
+                   1864,
+                   502,
+                   1912
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "cls": "FrameLayout",
+              "id": "team.flex.app:id/2131364009",
+              "desc": "할 일",
+              "clickable": true,
+              "b": [
+               624,
+               1770,
+               936,
+               1933
+              ],
+              "children": [
+               {
+                "cls": "FrameLayout",
+                "b": [
+                 748,
+                 1796,
+                 811,
+                 1859
+                ],
+                "children": [
+                 {
+                  "cls": "ImageView",
+                  "b": [
+                   748,
+                   1796,
+                   811,
+                   1859
+                  ]
+                 }
+                ]
+               },
+               {
+                "cls": "ViewGroup",
+                "b": [
+                 744,
+                 1864,
+                 814,
+                 1933
+                ],
+                "children": [
+                 {
+                  "cls": "TextView",
+                  "text": "할 일",
+                  "b": [
+                   744,
+                   1864,
+                   814,
+                   1912
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "cls": "FrameLayout",
+              "id": "team.flex.app:id/2131363040",
+              "desc": "더 보기",
+              "clickable": true,
+              "b": [
+               936,
+               1770,
+               1248,
+               1933
+              ],
+              "children": [
+               {
+                "cls": "FrameLayout",
+                "b": [
+                 1060,
+                 1796,
+                 1123,
+                 1859
+                ],
+                "children": [
+                 {
+                  "cls": "ImageView",
+                  "b": [
+                   1060,
+                   1796,
+                   1123,
+                   1859
+                  ]
+                 }
+                ]
+               },
+               {
+                "cls": "ViewGroup",
+                "b": [
+                 1056,
+                 1864,
+                 1126,
+                 1933
+                ],
+                "children": [
+                 {
+                  "cls": "TextView",
+                  "text": "더 보기",
+                  "b": [
+                   1056,
+                   1864,
+                   1126,
+                   1912
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

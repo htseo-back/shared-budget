@@ -17,14 +17,15 @@ internal object Fixtures {
         }
         return ScreenNode(value.optString("cls"), string("text"), string("desc"), string("id"),
             value.optBoolean("clickable"), value.optBoolean("scrollable"), value.optBoolean("checkable"), value.optBoolean("editable"),
-            if (children == null) emptyList() else (0 until children.length()).map { node(children.getJSONObject(it)) }, bounds)
+            if (children == null) emptyList() else (0 until children.length()).map { node(children.getJSONObject(it)) },
+            bounds, visible = value.optBoolean("visible", true))
     }
     fun map(root: ScreenNode, change: (ScreenNode) -> ScreenNode): ScreenNode = change(ScreenNode(
         root.cls, root.text, root.desc, root.viewId, root.clickable, root.scrollable, root.checkable, root.editable,
-        root.children.map { map(it, change) }, root.bounds))
+        root.children.map { map(it, change) }, root.bounds, root.visible))
     fun text(root: ScreenNode, old: String, new: String) = map(root) { node ->
         ScreenNode(node.cls, node.text?.replace(old, new), node.desc?.replace(old, new), node.viewId,
-            node.clickable, node.scrollable, node.checkable, node.editable, node.children, node.bounds)
+            node.clickable, node.scrollable, node.checkable, node.editable, node.children, node.bounds, node.visible)
     }
     fun receipt(source: String): Receipt {
         val result = Recipes.parser(source)!!.parse(load("$source-detail"))

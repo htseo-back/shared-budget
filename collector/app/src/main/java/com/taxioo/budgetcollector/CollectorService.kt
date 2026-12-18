@@ -230,7 +230,8 @@ class CollectorService : AccessibilityService() {
         private var scrolls = 0
         private var buffer: FlexWorkBuffer? = null
         private var collected: List<WorkDay>? = null
-        private val timeout = Runnable { finish(WorkCollectionResult()) }
+        private var failureReason: FlexFailure? = null
+        private val timeout = Runnable { timedOut() }
         private val tick = Runnable { advance() }
 
         fun prepare() {
@@ -261,21 +262,26 @@ class CollectorService : AccessibilityService() {
         private fun later(delay: Long = 400) { handler.removeCallbacks(tick); handler.postDelayed(tick, delay) }
         private fun next(delay: Long = afterTap()) {
             Diagnostics.step(index + 1, true)
+            failureReason = null
             index++; stepAt = SystemClock.elapsedRealtime(); scrolls = 0
             if (index >= steps.size) finish(WorkCollectionResult(collected, if (collected != null) StoreState.OK else StoreState.LAYOUT))
             else later(delay)
         }
+        private fun timedOut() {
+            val step = steps.getOrNull(index)
+            if (step is Step.WaitFor && step.text == "주기") failureReason = FlexFailure.PERIOD_TIMEOUT
+            finish(WorkCollectionResult())
+        }
         private fun waiting(root: ScreenNode?, expected: String, timeoutMs: Long = 15000) {
             val state = FlexScreen.classify(root, expected)
-            if (state == StoreState.LOGIN || state == StoreState.BLOCKED || SystemClock.elapsedRealtime() - stepAt >= timeoutMs)
-                finish(WorkCollectionResult(state = if (state == StoreState.OK) StoreState.LAYOUT else state))
+            if (state == StoreState.LOGIN || state == StoreState.BLOCKED) finish(WorkCollectionResult(state = state))
+            else if (SystemClock.elapsedRealtime() - stepAt >= timeoutMs) timedOut()
             else later()
         }
         private fun advance() {
             if (ended) return
-            if (!allowed() || SystemClock.elapsedRealtime() - startedAt >= Recipes.MAX_RUN_MS - 500) {
-                finish(WorkCollectionResult()); return
-            }
+            if (!allowed()) { finish(WorkCollectionResult()); return }
+            if (SystemClock.elapsedRealtime() - startedAt >= Recipes.MAX_RUN_MS - 500) { timedOut(); return }
             try {
                 when (val step = steps.getOrNull(index)) {
                     is Step.Launch -> {
@@ -289,7 +295,10 @@ class CollectorService : AccessibilityService() {
                     Step.Back -> if (performGlobalAction(GLOBAL_ACTION_BACK)) next() else finish(WorkCollectionResult())
                     null -> finish(WorkCollectionResult())
                     else -> snapshot().use { shot ->
-                        if (shot == null) { waiting(null, ""); return@use }
+                        if (shot == null) {
+                            if (step == Step.FlexWorkRow) failureReason = FlexFailure.WORK_ROW_MISSING
+                            waiting(null, ""); return@use
+                        }
                         when (step) {
                             Step.FlexScheduleTab -> if (tap(shot, FlexNavigation::scheduleTab)) next() else waiting(shot.root, "일정")
                             Step.FlexWorkRow -> if (tap(shot, FlexNavigation::workRow)) next() else waiting(shot.root, FlexScreen.MINE)
@@ -317,16 +326,37 @@ class CollectorService : AccessibilityService() {
                 }
             } catch (_: Exception) { finish(WorkCollectionResult()) }
         }
+        private fun rejectTap(reason: FlexFailure): Boolean {
+            failureReason = reason
+            return false
+        }
         private fun tap(shot: ScreenSnapshot, select: (ScreenNode) -> ScreenNode?): Boolean {
-            val target = select(shot.root) ?: return false
-            if (!target.clickable || !SafeTap.allowedForFlex(target, shot.root)) return false
-            val path = shot.path(target) ?: return false
+            val step = steps[index]
+            val target = select(shot.root) ?: return rejectTap(when {
+                step == Step.FlexScheduleTab -> FlexFailure.TAB_MISSING
+                FlexNavigation.workRowBlocked(shot.root) -> FlexFailure.UNSAFE
+                else -> FlexFailure.WORK_ROW_MISSING
+            })
+            if (!target.clickable || !SafeTap.allowedForFlex(target, shot.root)) return rejectTap(FlexFailure.UNSAFE)
+            val path = shot.path(target) ?: return rejectTap(FlexFailure.UNSAFE)
             // Re-select by purpose as well as path immediately before clicking.
             return snapshot().use { fresh ->
-                val node = fresh?.at(path) ?: return@use false
-                if (select(fresh.root) !== node || !node.clickable || !SafeTap.allowedForFlex(node, fresh.root)) return@use false
-                val native = fresh.native(node) ?: return@use false
-                native.isVisibleToUser && native.isEnabled && native.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                val node = fresh?.at(path) ?: return@use rejectTap(FlexFailure.UNSAFE)
+                if (select(fresh.root) !== node || !node.clickable || !SafeTap.allowedForFlex(node, fresh.root))
+                    return@use rejectTap(FlexFailure.UNSAFE)
+                val native = fresh.native(node) ?: return@use rejectTap(FlexFailure.UNAVAILABLE)
+                if (!native.isVisibleToUser || !native.isEnabled) return@use rejectTap(FlexFailure.UNAVAILABLE)
+                if (native.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return@use true
+
+                val (x, y) = FlexNavigation.tapPoint(fresh.root, node, step) ?: return@use rejectTap(FlexFailure.UNSAFE)
+                val metrics = resources.displayMetrics
+                if (x !in 0 until metrics.widthPixels || y !in 0 until metrics.heightPixels)
+                    return@use rejectTap(FlexFailure.UNSAFE)
+                val pathGesture = Path().apply { moveTo(x.toFloat(), y.toFloat()) }
+                val stroke = GestureDescription.StrokeDescription(pathGesture, 0, 60)
+                val accepted = dispatchGesture(GestureDescription.Builder().addStroke(stroke).build(), null, null)
+                if (!accepted) failureReason = FlexFailure.TAP_REFUSED
+                accepted
             }
         }
         private fun scroll(): Boolean = snapshot().use { fresh ->
@@ -340,7 +370,7 @@ class CollectorService : AccessibilityService() {
             ended = true
             handler.removeCallbacks(tick); handler.removeCallbacks(timeout)
             buffer?.clear(); buffer = null; collected = null
-            if (result.days == null) Diagnostics.step(index + 1, false)
+            if (result.days == null) Diagnostics.step(index + 1, false, failureReason)
             performGlobalAction(GLOBAL_ACTION_HOME)
             handler.postDelayed({
                 if (Build.VERSION.SDK_INT >= 28) performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)

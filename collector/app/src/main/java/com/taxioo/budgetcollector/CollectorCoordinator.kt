@@ -8,13 +8,27 @@ import com.taxioo.budgetcollector.core.*
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
+enum class FlexFailure(val message: String) {
+    TAB_MISSING("하단 탭을 찾지 못함"),
+    WORK_ROW_MISSING("근무 줄을 찾지 못함"),
+    UNSAFE("안전 검사에 막힘"),
+    UNAVAILABLE("보이지 않거나 비활성 상태"),
+    TAP_REFUSED("클릭과 터치 모두 거절됨"),
+    PERIOD_TIMEOUT("근무 목록 대기 시간 초과"),
+}
+
 /** Only fixed messages and step numbers; never attach an exception or screen to diagnostics. */
 object Diagnostics {
     const val SCREEN_LOCKED_MESSAGE = "화면 잠금 때문에 쇼핑 앱을 열지 못했어요. 이 폰의 화면 잠금을 '없음'이나 '밀어서 잠금 해제'로 바꿔 주세요."
     @Volatile var message = "연결 코드를 넣고 접근성을 켜 주세요."
     @Volatile var steps: List<String> = emptyList()
-    @Synchronized fun step(number: Int, success: Boolean) {
-        steps = (steps + "${number}단계 ${if (success) "성공" else "실패"}").takeLast(20)
+    @Synchronized fun step(number: Int, success: Boolean, reason: FlexFailure? = null) {
+        val result = when {
+            success -> "성공"
+            reason == null -> "실패"
+            else -> "실패(${reason.message})"
+        }
+        steps = (steps + "${number}단계 $result").takeLast(20)
     }
 }
 object CollectorCoordinator {

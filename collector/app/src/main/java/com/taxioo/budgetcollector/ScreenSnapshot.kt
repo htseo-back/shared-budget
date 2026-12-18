@@ -28,8 +28,14 @@ class ScreenSnapshot private constructor(
             val owned = mutableListOf<AccessibilityNodeInfo>()
             var count = 0
             var stopped = false
-            fun convert(node: AccessibilityNodeInfo, path: List<Int>): ScreenNode {
+            fun convert(node: AccessibilityNodeInfo, path: List<Int>): ScreenNode? {
                 owned += node
+                val visible = node.isVisibleToUser
+                if (flex && !visible) {
+                    // Remove it from failure cleanup so a later exception cannot recycle it twice.
+                    owned.removeAt(owned.lastIndex).recycle()
+                    return null
+                }
                 check(++count <= 5000 && path.size <= 60)
                 val text = node.text?.toString()
                 val desc = node.contentDescription?.toString()
@@ -38,18 +44,19 @@ class ScreenSnapshot private constructor(
                 val children = mutableListOf<ScreenNode>()
                 for (index in 0 until node.childCount) {
                     if (stopped) break
-                    node.getChild(index)?.let { children += convert(it, path + children.size) }
+                    val child = node.getChild(index) ?: continue
+                    convert(child, path + children.size)?.let { children += it }
                 }
                 val rect = Rect().also { node.getBoundsInScreen(it) }
                 val model = ScreenNode(node.className?.toString().orEmpty(), text,
                     desc, node.viewIdResourceName, node.isClickable,
                     node.isScrollable, node.isCheckable, node.isEditable, children,
-                    Bounds(rect.left, rect.top, rect.right, rect.bottom))
+                    Bounds(rect.left, rect.top, rect.right, rect.bottom), visible = visible)
                 native[model] = node
                 paths[model] = path
                 return model
             }
-            return try { ScreenSnapshot(convert(root, emptyList()), native, paths) }
+            return try { convert(root, emptyList())?.let { ScreenSnapshot(it, native, paths) } }
                 catch (_: Exception) { owned.forEach { it.recycle() }; null }
         }
     }

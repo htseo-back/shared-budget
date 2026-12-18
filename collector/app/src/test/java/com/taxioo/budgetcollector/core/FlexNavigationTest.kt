@@ -11,6 +11,7 @@ class FlexNavigationTest {
         assertEquals(Bounds(312, 1770, 624, 1933), tab.bounds)
         assertTrue(tab.clickable)
         assertTrue(SafeTap.allowedForFlex(tab, root))
+        assertNull(FlexNavigation.tapPoint(root, tab, Step.FlexScheduleTab))
         assertFalse(tab.nodes().any { it.label == "오늘은 일정이 없어요." })
         val moved = Fixtures.map(root) { node ->
             if (node.desc == "일정") ScreenNode(node.cls, node.text, node.desc, node.viewId, node.clickable,
@@ -19,6 +20,13 @@ class FlexNavigationTest {
         assertNull(FlexNavigation.scheduleTab(moved))
         assertNull(FlexNavigation.scheduleTab(ScreenNode(children = listOf(ScreenNode(desc = "일정", clickable = true)))))
         assertNull(FlexNavigation.scheduleTab(Fixtures.load("flex-period")))
+    }
+
+    @Test fun scheduleTabIgnoresAnOffscreenTabBar() {
+        val home = Fixtures.load("flex-home")
+        val hidden = ScreenNode(visible = false, children = listOf(Fixtures.load("flex-home")))
+        val root = ScreenNode(bounds = home.bounds, children = listOf(hidden, home))
+        assertSame(FlexNavigation.scheduleTab(home)!!, FlexNavigation.scheduleTab(root))
     }
 
     @Test fun firstWorkRowIsAllowedForWorkingAndEmptySchedules() {
@@ -31,6 +39,92 @@ class FlexNavigationTest {
         }
         assertNull(FlexNavigation.workRow(Fixtures.load("flex-home")))
         assertNull(FlexNavigation.workRow(Fixtures.load("flex-period")))
+    }
+
+    @Test fun workRowUsesTheVisibleDayWhenAnOffscreenDayComesFirst() {
+        val root = Fixtures.load("flex-schedule-pager")
+        val visibleList = root.nodes().last { it.viewId == "team.flex.app:id/recyclerView" }
+        val row = FlexNavigation.workRow(root)!!
+        assertSame(visibleList.children.first(), row)
+        assertEquals(listOf("3시간 30분", "근무중"), row.texts())
+        assertTrue(SafeTap.allowedForFlex(row, root))
+    }
+
+    @Test fun workRowIgnoresHiddenRowsAndHiddenStatusLabels() {
+        val bounds = Bounds(0, 0, 100, 20)
+        val hidden = ScreenNode(text = "휴가중", clickable = true, bounds = bounds, visible = false)
+        val title = ScreenNode(text = FlexScreen.MINE, bounds = Bounds(0, 20, 100, 40))
+        fun schedule(row: ScreenNode) = ScreenNode(scrollable = true, children = listOf(hidden, row, title))
+        val row = ScreenNode(text = "근무중", clickable = true, bounds = bounds)
+        assertSame(row, FlexNavigation.workRow(schedule(row)))
+        val unrelated = ScreenNode(text = "알림", clickable = true, bounds = bounds,
+            children = listOf(ScreenNode(text = "근무중", visible = false)))
+        assertNull(FlexNavigation.workRow(schedule(unrelated)))
+    }
+
+    @Test fun workRowFindsLeaveAndBreakStatuses() {
+        val leave = Fixtures.load("flex-schedule-leave")
+        val row = FlexNavigation.workRow(leave)!!
+        assertEquals(Bounds(0, 558, 1248, 743), row.bounds)
+        assertTrue(row.nodes().any { it.label == "휴가중" })
+        assertTrue(SafeTap.allowedForFlex(row, leave))
+
+        val onBreak = Fixtures.text(leave, "휴가중", "휴게중")
+        assertEquals(row.bounds, FlexNavigation.workRow(onBreak)?.bounds)
+    }
+
+    @Test fun workRowRejectsUnrelatedAndUnsafeStatuses() {
+        val leave = Fixtures.load("flex-schedule-leave")
+        val unrelated = Fixtures.text(leave, "휴가중", "알림")
+        val unsafe = Fixtures.text(leave, "휴가중", "출근 휴가중")
+        assertNull(FlexNavigation.workRow(unrelated))
+        assertFalse(FlexNavigation.workRowBlocked(unrelated))
+        assertNull(FlexNavigation.workRow(unsafe))
+        assertTrue(FlexNavigation.workRowBlocked(unsafe))
+    }
+
+    @Test fun tapPointIsTheWorkRowCenterOnWorkingAndLeaveDays() {
+        for (name in listOf("flex-schedule", "flex-schedule-leave", "flex-schedule-empty")) {
+            val root = Fixtures.load(name)
+            val row = FlexNavigation.workRow(root)!!
+            assertEquals(624 to 650, FlexNavigation.tapPoint(root, row, Step.FlexWorkRow))
+        }
+    }
+
+    // Pass the row directly so a selector rejection cannot hide a missing coordinate check.
+    private fun workPoint(
+        rowBounds: Bounds? = Bounds(10, 20, 90, 40),
+        listBounds: Bounds? = Bounds(0, 10, 100, 100),
+        titleBounds: Bounds? = Bounds(0, 50, 100, 60),
+        screenBounds: Bounds? = Bounds(0, 0, 100, 100),
+    ): Pair<Int, Int>? {
+        val row = ScreenNode(text = "근무중", clickable = true, bounds = rowBounds)
+        val title = ScreenNode(text = FlexScreen.MINE, bounds = titleBounds)
+        val list = ScreenNode(cls = "RecyclerView", scrollable = true, bounds = listBounds, children = listOf(row, title))
+        val root = ScreenNode(scrollable = true, bounds = screenBounds, children = listOf(list))
+        return FlexNavigation.tapPoint(root, row, Step.FlexWorkRow)
+    }
+
+    @Test fun tapPointMustBeStrictlyAboveTheHeading() {
+        assertEquals(50 to 30, workPoint())
+        assertNull(workPoint(rowBounds = Bounds(10, 60, 90, 80)))
+        assertNull(workPoint(rowBounds = Bounds(10, 40, 90, 60)))
+        assertNull(workPoint(titleBounds = null))
+    }
+
+    @Test fun tapPointRejectsMissingEmptyAndReversedBounds() {
+        assertNull(workPoint(rowBounds = null))
+        assertNull(workPoint(rowBounds = Bounds(50, 20, 50, 40)))
+        assertNull(workPoint(rowBounds = Bounds(10, 30, 90, 30)))
+        assertNull(workPoint(rowBounds = Bounds(90, 20, 10, 40)))
+        assertNull(workPoint(titleBounds = Bounds(0, 50, 0, 60)))
+    }
+
+    @Test fun tapPointMustBeInsideBothTheNearestListAndTheScreen() {
+        assertNull(workPoint(listBounds = Bounds(0, 31, 100, 100)))
+        assertNull(workPoint(listBounds = null))
+        assertNull(workPoint(screenBounds = Bounds(0, 0, 50, 100)))
+        assertNull(workPoint(screenBounds = null))
     }
 
     @Test fun unknownFirstListActionCannotFallThroughToAnotherWorkControl() {
