@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 장부 웹앱(docs/css/app.css)의 색과 맞춘다 -->
+<resources>
+    <color name="sky">#D6E6F5</color>
+    <color name="ink">#0B2545</color>
+    <color name="ink_soft">#2C4766</color>
+    <color name="muted">#4A5E75</color>
+    <color name="paper">#FFFFFF</color>
+    <color name="line">#E4ECF4</color>
+    <color name="partner">#E2711D</color>
+</resources>

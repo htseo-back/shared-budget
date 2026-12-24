@@ -68,8 +68,11 @@ function harness(options = {}) {
   const doc = new EventTarget();
   doc.visibilityState = 'visible';
   doc.getElementById = () => ({ id: 'app' });
+  const phoneTarget = {};
   const app = createApp({
     document: doc,
+    userAgent: options.userAgent ?? 'Test Browser',
+    phoneTarget,
     uiFactory(root, handlers) {
       assert.equal(root.id, 'app');
       assert.deepEqual(Object.keys(handlers).sort(), [
@@ -85,7 +88,7 @@ function harness(options = {}) {
     today: () => '2026-12-14',
   });
   return {
-    app, state, events, writes, reads, transferReads, counts, api, doc,
+    app, state, events, writes, reads, transferReads, counts, api, doc, phoneTarget,
     view: () => events.findLast(([name]) => name === 'render')?.[1],
     auth: (...args) => authChange(...args),
     realtime: (...args) => realtime(...args),
@@ -298,6 +301,104 @@ test('기기 종류를 전달하고 생략하면 card를 사용한다', async (t
   await h.app.handlers.createDeviceCode({ label: '폰' });
   assert.deepEqual(h.writes, [['device', '태블릿', 'collector'], ['device', '폰', 'card']]);
   await assert.rejects(h.app.handlers.createDeviceCode({ label: '태블릿', kind: 'unknown' }), /기기 종류/);
+});
+
+const phoneAgent = 'Test Browser SharedBudgetApp/1.0';
+
+test('앱에서만 이 폰 연결을 열고 정리한 뒤에는 이전 함수도 쓸 수 없다', async () => {
+  for (const userAgent of ['Test Browser', 'SharedBudgetApp']) {
+    const h = harness({ userAgent });
+    await h.app.start();
+    assert.equal('sharedBudgetPhone' in h.phoneTarget, false);
+    h.app.destroy();
+  }
+  const h = harness({ userAgent: phoneAgent });
+  await h.app.start();
+  const { connect } = h.phoneTarget.sharedBudgetPhone;
+  h.app.dispose();
+  assert.equal('sharedBudgetPhone' in h.phoneTarget, false);
+  await assert.rejects(connect(), { message: 'login' });
+  assert.deepEqual(h.writes, []);
+});
+
+test('로그인 전, 명단 밖, 로그아웃 뒤에는 이 폰 연결을 거절한다', async (t) => {
+  for (const state of [{ session: null }, { member: false }, { members: [] }]) {
+    const h = harness({ userAgent: phoneAgent, state });
+    t.after(() => h.app.destroy());
+    const starting = h.app.start();
+    const { connect } = h.phoneTarget.sharedBudgetPhone;
+    await assert.rejects(connect(), { message: 'login' });
+    await starting;
+    await assert.rejects(connect(), { message: 'login' });
+    assert.deepEqual(h.writes, []);
+  }
+  const h = harness({ userAgent: phoneAgent });
+  t.after(() => h.app.destroy());
+  await h.app.start();
+  await h.app.handlers.signOut();
+  await assert.rejects(h.phoneTarget.sharedBudgetPhone.connect(), { message: 'login' });
+  assert.equal(h.writes.some(([name]) => name === 'device'), false);
+});
+
+test('장부를 읽는 동안 누른 이 폰 연결은 다 읽은 뒤 이어진다', async (t) => {
+  const h = harness({ userAgent: phoneAgent });
+  t.after(() => h.app.destroy());
+  const starting = h.app.start();
+  const { connect } = h.phoneTarget.sharedBudgetPhone;
+  assert.equal(await connect(), 'SB1.one-time-code');
+  await starting;
+  const refreshing = h.app.handlers.refresh();
+  assert.equal(await connect(), 'SB1.one-time-code');
+  await refreshing;
+  assert.equal(h.writes.length, 2);
+});
+
+test('장부를 읽지 못했으면 로그인 문제로 알리지 않는다', async (t) => {
+  const h = harness({ userAgent: phoneAgent });
+  t.after(() => h.app.destroy());
+  h.api.getMembers = async () => { throw new Error('offline'); };
+  const starting = h.app.start();
+  await assert.rejects(h.phoneTarget.sharedBudgetPhone.connect(), { message: 'offline' });
+  await starting;
+  assert.deepEqual(h.writes, []);
+});
+
+test('기기 목록을 새로 읽을 때까지 한 약속을 공유하고 끝나면 새 코드를 만든다', async (t) => {
+  const h = harness({ userAgent: phoneAgent });
+  t.after(() => h.app.destroy());
+  await h.app.start();
+  const entered = deferred();
+  const blocked = deferred();
+  h.api.listDevices = async () => { entered.resolve(); await blocked.promise; return [{ id: 'phone' }]; };
+  const { connect } = h.phoneTarget.sharedBudgetPhone;
+  const first = connect();
+  assert.equal(connect(), first);
+  await entered.promise;
+  assert.equal(connect(), first);
+  blocked.resolve();
+  assert.equal(await first, 'SB1.one-time-code');
+  assert.deepEqual(h.view().devices, [{ id: 'phone' }]);
+  assert.equal(JSON.stringify(h.events).includes('SB1.'), false);
+  assert.deepEqual(h.writes, [['device', '공동생활비 앱 (갤럭시)', 'card']]);
+  const second = connect();
+  assert.notEqual(second, first);
+  await second;
+  assert.equal(h.writes.length, 2);
+});
+
+test('연결 실패 뒤 다시 시도할 수 있고 연결 도중 로그아웃하면 코드를 돌려주지 않는다', async (t) => {
+  const h = harness({ userAgent: phoneAgent });
+  t.after(() => h.app.destroy());
+  await h.app.start();
+  const { connect } = h.phoneTarget.sharedBudgetPhone;
+  h.api.createDevice = async () => { throw new Error('failed'); };
+  await assert.rejects(connect(), { message: 'failed' });
+  const blocked = deferred();
+  h.api.createDevice = async () => { await blocked.promise; return 'SB1.one-time-code'; };
+  const result = connect();
+  await h.app.handlers.signOut();
+  blocked.resolve();
+  await assert.rejects(result, { message: 'login' });
 });
 
 test('송금을 추가·삭제한 뒤 다시 읽고 부담액과 기간별 view를 갱신한다', async (t) => {

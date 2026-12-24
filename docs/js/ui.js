@@ -904,9 +904,9 @@ export function createUI(root, handlers) {
 
       // 갤럭시 자동 입력
       const phoneCode = codeMaker({
-        kind: 'card', label: '갤럭시 내 자산 앱', buttonText: '연결 코드 만들기',
-        pasteHint: '갤럭시의 내 자산 앱 → 설정 → 공동생활비 가계부 연결에 붙여 넣으세요.',
-        copiedText: '복사했어요. 내 자산 앱에 붙여 넣으세요',
+        kind: 'card', label: '공동생활비 앱 (갤럭시)', buttonText: '연결 코드 만들기',
+        pasteHint: '갤럭시 공동생활비 앱의 설정에서 "코드로 연결하기"를 눌러 붙여 넣으세요.',
+        copiedText: '복사했어요. 공동생활비 앱에 붙여 넣으세요',
       });
       const phoneList = phones.length
         ? h('ul', { class: 'device-list' }, phones.map(d => {
@@ -941,7 +941,7 @@ export function createUI(root, handlers) {
         h('div', { class: 'dialog-form', style: { paddingTop: '0' } },
           h('hr', { class: 'divider' }),
           h('h3', { class: 'section-title' }, '갤럭시 자동 입력'),
-          h('p', { class: 'hint' }, '갤럭시의 내 자산 앱이 카드 결제마다 공동생활비인지 정해서 공동만 이 가계부에 넣어요. 개인 결제는 갤럭시에만 남아요. 연결 코드를 만들어 그 앱에 한 번 붙여 넣으면 돼요.'),
+          h('p', { class: 'hint' }, '갤럭시의 공동생활비 앱이 카드 결제마다 공동생활비인지 정해서 공동만 이 가계부에 넣어요. 개인 결제는 갤럭시에만 남아요. 앱의 설정에서 "이 폰 연결하기"를 누르면 바로 연결돼요. 그게 안 될 때만 연결 코드를 만들어 붙여 넣으세요.'),
           phoneList,
           ...phoneCode.nodes,
           phoneCode.errorBox,

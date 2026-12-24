@@ -33,6 +33,8 @@ function pendingReviewFor(devices) {
 // 의존성을 주입할 수 있어 화면 파일이나 네트워크 없이도 기능 흐름을 시험할 수 있습니다.
 export function createApp({
   document: appDocument = globalThis.document,
+  userAgent = globalThis.navigator?.userAgent ?? '',
+  phoneTarget = globalThis,
   root,
   uiFactory = createUI,
   apiFactory = createApi,
@@ -305,8 +307,42 @@ export function createApp({
   ]));
   ui = uiFactory(root ?? appDocument?.getElementById('app'), handlers);
 
+  async function createPhoneCode() {
+    // 장부를 읽는 중이면 끝까지 기다린다. 이미 로그인한 사람에게 다시 로그인하라고 하지 않기 위해서다.
+    let loadError;
+    while (reloadPromise) {
+      try { await reloadPromise; loadError = undefined; } catch (error) { loadError = error; }
+    }
+    if (loadError && !lastView && !disposed) throw loadError;
+    const userId = activeUserId;
+    const signedIn = () => !disposed && userId && lastView?.me.id === userId;
+    if (!signedIn()) throw new Error('login');
+    const code = await operations.createDeviceCode({ label: '공동생활비 앱 (갤럭시)', kind: 'card' });
+    if (!signedIn()) throw new Error('login');
+    return code;
+  }
+
+  let phoneRequest;
+  const phone = {
+    connect() {
+      phoneRequest ??= createPhoneCode().finally(() => { phoneRequest = undefined; });
+      return phoneRequest;
+    },
+  };
+
   function onVisible() {
     if (appDocument.visibilityState === 'visible') refreshInBackground();
+  }
+
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    revision += 1;
+    if (phoneTarget.sharedBudgetPhone === phone) delete phoneTarget.sharedBudgetPhone;
+    clearTimeout(authTimer);
+    stopRealtime();
+    unsubscribeAuth?.();
+    appDocument?.removeEventListener('visibilitychange', onVisible);
   }
 
   return {
@@ -314,6 +350,7 @@ export function createApp({
     async start() {
       if (started || disposed) return;
       started = true;
+      if (userAgent.includes('SharedBudgetApp/')) phoneTarget.sharedBudgetPhone = phone;
       if (!config.url?.trim() || !config.key?.trim()) {
         ui.showConfigMissing();
         return;
@@ -340,15 +377,8 @@ export function createApp({
         report(error);
       }
     },
-    destroy() {
-      if (disposed) return;
-      disposed = true;
-      revision += 1;
-      clearTimeout(authTimer);
-      stopRealtime();
-      unsubscribeAuth?.();
-      appDocument?.removeEventListener('visibilitychange', onVisible);
-    },
+    dispose,
+    destroy: dispose,
   };
 }
 

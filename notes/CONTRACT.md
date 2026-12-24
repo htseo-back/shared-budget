@@ -220,6 +220,8 @@ Content-Type: application/json
 
 ## 6. 내 자산 앱 안쪽 약속 (2026-12-15 추가, 안드로이드 앱만)
 
+> 2026-12-23: 이 기능은 새 앱 '공동생활비'(`android/`)로 옮긴다. 새 앱의 약속은 [ANDROID.md](ANDROID.md)가 우선이고, 규칙 순서와 근무 시간은 이 장을 그대로 따른다. 이 문서에서 "내 자산 앱"이 장부에 하는 일은 모두 새 앱이 이어받는다.
+
 코드 위치: `/Users/taxioo/Documents/project/asset-manager` (git 아님). 담당: `android/**/*.kt`·시험은 Codex, `static/app.js`·`static/style.css`의 공동생활비 화면은 Claude.
 맥 서버(`server.py`·`store.py`)는 바꾸지 않는다. 화면은 `APP`일 때만 아래 기능을 보인다.
 
