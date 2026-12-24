@@ -16,10 +16,10 @@ const CATEGORY_SHORT = { grocery: '장보기', other: '그 밖' };
 
 // 품목 수집 폰: 가게 이름과 상태 문장
 const STORE_NAME = {
-  lottemart: '롯데마트', coupang: '쿠팡', naverpay: '네이버페이', '11st': '11번가', gmarket: 'G마켓', auction: '옥션',
+  lottemart: '롯데마트', emart: '이마트', coupang: '쿠팡', naverpay: '네이버페이', '11st': '11번가', gmarket: 'G마켓', auction: '옥션',
   baemin: '배달의민족', coupangeats: '쿠팡이츠', flex: 'flex 근무 기록',
 };
-const STORE_ORDER = ['lottemart', 'naverpay', 'coupang', 'coupangeats', 'baemin', 'gmarket', '11st', 'auction', 'flex'];
+const STORE_ORDER = ['lottemart', 'emart', 'naverpay', 'coupang', 'coupangeats', 'baemin', 'gmarket', '11st', 'auction', 'flex'];
 const STORE_STATE = {
   ok: '잘 읽고 있어요',
   login_required: '수집 폰의 이 앱에서 다시 로그인해 주세요',
@@ -28,13 +28,26 @@ const STORE_STATE = {
   not_ready: '아직 준비 중이에요',
   disabled: '꺼 두었어요',
 };
+// 종이 영수증처럼 보여 줄 마트와, 그 앱에서 영수증을 부르는 이름
+const PAPER = { lottemart: '스마트영수증', emart: '모바일 영수증' };
+// 상품 이름으로 찾는 주소. 주문 화면에는 상품 주소가 없어서 이름으로 찾는다
+const STORE_SEARCH = {
+  coupang: 'https://m.coupang.com/nm/search?q=',
+  naverpay: 'https://m.search.naver.com/search.naver?query=',
+  '11st': 'https://search.11st.co.kr/MW/search?searchKeyword=',
+  gmarket: 'https://m.gmarket.co.kr/n/search?keyword=',
+  auction: 'https://m.auction.co.kr/n/search?keyword=',
+};
+const SEARCH_NAME = { ...STORE_NAME, naverpay: '네이버' };
+const ITEM_DAYS = 35; // 수집 폰이 품목을 찾아보는 기간 (supabase/schema.sql과 같게)
 const COLLECTOR_QUIET_MS = 2 * 60 * 60 * 1000; // 2시간 넘게 소식이 없으면 알림
 
 /** 가맹점 이름으로 수집기가 읽는 가게를 고른다 (collector/DESIGN.md 3.2와 같은 규칙) */
-function storeOf(merchant) {
+export function storeOf(merchant) {
   const m = String(merchant || '').replace(/\s+/g, '').toLowerCase();
   if (!m) return null;
   if (m.includes('롯데마트')) return 'lottemart';
+  if (m.includes('이마트') && !['이마트24', '이마트몰', '에브리데이', '트레이더스', '노브랜드'].some(k => m.includes(k))) return 'emart';
   if (m.includes('쿠팡이츠') || m.includes('coupangeats')) return 'coupangeats';
   if (m.includes('쿠팡') || m.includes('coupang')) return 'coupang';
   if (['배달의민족', '우아한형제들', '배민', 'baemin', 'woowa'].some(k => m.includes(k))) return 'baemin';
@@ -44,6 +57,16 @@ function storeOf(merchant) {
   if (m.includes('옥션') || m.includes('auction')) return 'auction';
   return null;
 }
+
+/** 상품 이름으로 그 쇼핑몰에서 찾는 주소. 배달 앱과 마트는 없다 */
+export function searchUrl(source, name) {
+  const base = STORE_SEARCH[source];
+  const words = String(name || '').replace(/^\s*\[[^\]]*\]\s*/, '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  return base && words ? base + encodeURIComponent(words) : null;
+}
+
+// 갤럭시용 공동생활비 앱 안에서 열렸는가
+const IN_APP = /SharedBudgetApp\//.test(globalThis.navigator?.userAgent || '');
 
 // ---------- 작은 도구 ----------
 
@@ -474,8 +497,8 @@ export function createUI(root, handlers) {
       h('span', { class: 'tx-main', 'aria-hidden': 'true' },
         h('span', { class: 'tx-merchant' }, t.merchant || '이름 없는 지출'),
         h('span', { class: 'tx-meta' },
-          metaParts.filter(Boolean).join(', '),
-          t.source === 'auto' ? h('span', { class: 'auto', title: '카드 알림으로 자동 입력' }, ',', icon('bolt', 12), '카드 알림') : null,
+          metaParts.filter(Boolean).join(', ') + (t.source === 'auto' ? ',' : ''),
+          t.source === 'auto' ? h('span', { class: 'auto', title: '카드 알림으로 자동 입력' }, icon('bolt', 12), '카드 알림') : null,
         ),
         items ? items.node : null,
       ),
@@ -486,32 +509,45 @@ export function createUI(root, handlers) {
     return btn;
   }
 
-  /** 붙은 품목 한 줄: [영수증] 한우 불고기 외 6개 (할인은 품목 창에서) */
+  /** 상품 사진 한 칸. 사진이 아직 안 왔거나 없으면 빈칸으로 자리를 지킨다 */
+  function photo(line, cls) {
+    return line?.photo
+      ? h('img', { class: `pic ${cls}`, src: line.photo, alt: '', decoding: 'async' })
+      : h('span', { class: `pic ${cls} is-empty` });
+  }
+
+  /** 붙은 품목 한 줄: [영수증] 달빛 불고기 외 6개, 온라인 주문이면 그 밑에 사진 (할인은 품목 창에서) */
   function itemsSummary(receipt) {
     const goods = (receipt.lines || []).filter(l => l.kind === 'item');
     if (!goods.length) return null;
-    const kind = receipt.source === 'lottemart' ? '영수증' : '주문';
-    let text = goods[0].name + (goods.length > 1 ? ` 외 ${goods.length - 1}개` : '');
+    const kind = PAPER[receipt.source] ? '영수증' : '주문';
+    const text = goods[0].name + (goods.length > 1 ? ` 외 ${goods.length - 1}개` : '');
+    const line = h('span', { class: 'tx-items' }, h('span', { class: 'src' }, kind), h('span', { class: 'txt' }, text));
+    const expected = Math.min(receipt.photoCount || 0, goods.length);
+    if (!expected) return { text: `${kind} 품목 ${text}`, node: line };
+    const loaded = goods.filter(g => g.photo);
+    const shown = (loaded.length ? loaded : goods.slice(0, expected)).slice(0, 4);
+    const more = goods.length - shown.length;
     return {
       text: `${kind} 품목 ${text}`,
-      node: h('span', { class: 'tx-items' }, h('span', { class: 'src' }, kind), h('span', { class: 'txt' }, text)),
+      node: [line, h('span', { class: 'tx-pics' }, shown.map(g => photo(g, 'pic-s')), more > 0 ? h('span', { class: 'pic pic-s more' }, `+${more}`) : null)],
     };
   }
 
-  /** 수집 폰이 곧 품목을 가져올 결제인가: 카드 알림으로 들어온 최근 3일 결제, 수집기가 읽는 가게, 연결된 수집 폰이 그 가게를 켜 둠 */
+  /** 품목이 아직 없는 결제: 수집 폰이 가져올 것인지, 찾아봤지만 없었는지 알려 준다 */
   function waitingForItems(t, view) {
-    if (t.source !== 'auto' || !(t.amount > 0) || !view.period.isCurrent) return null;
-    if (!t.paidOn || t.paidOn < addDays(view.period.today, -3)) return null;
+    if (t.source !== 'auto' || !(t.amount > 0)) return null;
+    if (!t.paidOn || t.paidOn < addDays(view.period.today, -ITEM_DAYS)) return null;
     const store = storeOf(t.merchant);
     if (!store) return null;
-    const tablets = (view.devices || []).filter(d => d.kind === 'collector' && !d.revoked);
-    const on = tablets.some(d => {
+    const on = (view.devices || []).filter(d => d.kind === 'collector' && !d.revoked).filter(d => {
       const s = d.status?.stores?.[store];
       return s ? s.enabled !== false && s.state !== 'not_ready' && s.state !== 'disabled' : false;
     });
-    if (!on) return null;
-    const text = '수집 폰이 품목을 가져올 거예요';
-    return { text, node: h('span', { class: 'tx-items wait' }, h('span', { class: 'ring' }), h('span', { class: 'txt' }, text)) };
+    if (!on.length) return null;
+    const missed = on.some(d => Array.isArray(d.status.missed) && d.status.missed.includes(t.id));
+    const text = missed ? `${STORE_NAME[store]} 앱에서 이 주문을 찾지 못했어요` : '수집 폰이 품목을 가져올 거예요';
+    return { text, node: h('span', { class: 'tx-items wait' }, missed ? null : h('span', { class: 'ring' }), h('span', { class: 'txt' }, text)) };
   }
 
   function dock({ view }) {
@@ -695,7 +731,8 @@ export function createUI(root, handlers) {
   // ----- 품목 보기 (수집 폰이 붙인 영수증·주문) -----
 
   function openReceiptDialog(view, tx, receipt) {
-    openDialog(tx.merchant || '이름 없는 지출', (done) => {
+    const paper = PAPER[receipt.source] || null;
+    const dialog = openDialog(tx.merchant || '이름 없는 지출', (done) => {
       const lines = receipt.lines || [];
       const goods = lines.filter(l => l.kind === 'item');
       const attached = new Map(); // 품목 줄 번호 → 그 품목에 붙은 할인 줄들
@@ -717,35 +754,66 @@ export function createUI(root, handlers) {
         when ? `${dateKo(when.date, view.period.today)} ${when.time}` : dateKo(tx.paidOn, view.period.today),
         payer, CATEGORY_LABEL[tx.category],
       ].filter(Boolean).join(', ');
-      const from = receipt.source === 'lottemart' ? '스마트영수증' : `${STORE_NAME[receipt.source] || '쇼핑 앱'} 주문 상세`;
-      const otherSeller = receipt.storeLabel && receipt.storeLabel !== tx.merchant;
+      const from = paper || `${STORE_NAME[receipt.source] || '쇼핑 앱'} 주문 상세`;
+      // 종이 영수증에는 가게 이름이 이미 찍혀 있다
+      const otherSeller = !paper && receipt.storeLabel && receipt.storeLabel !== tx.merchant;
+      const withPics = receipt.photoCount > 0 || goods.some(g => g.photo);
 
-      const itemList = h('ul', { class: 'r-items' }, goods.map(g => {
+      const itemList = () => h('ul', { class: `r-items${withPics ? ' has-pics' : ''}` }, goods.map(g => {
         const qty = g.unitPrice != null && g.quantity != null ? `${nf.format(g.unitPrice)}원 × ${nf.format(g.quantity)}` : null;
+        const href = searchUrl(receipt.source, g.name);
         return h('li', { class: 'r-item' },
+          withPics ? photo(g, 'pic-l') : null,
           h('div', { class: 'r-item-main' },
             h('span', { class: 'r-name' }, g.name),
             qty ? h('span', { class: 'r-qty' }, qty) : null,
+            // 갤럭시 앱은 새 창 대신 휴대폰의 브라우저나 쇼핑 앱으로 넘긴다
+            href ? h('a', { class: 'r-link', href, target: IN_APP ? null : '_blank', rel: 'noopener noreferrer', 'aria-label': `${g.name}, ${SEARCH_NAME[receipt.source]}에서 찾기` }, `${SEARCH_NAME[receipt.source]}에서 찾기`) : null,
           ),
           h('span', { class: 'r-price' }, `${nf.format(g.amount)}원`),
           (attached.get(g.lineNo) || []).map(d => h('div', { class: 'r-dc' }, h('span', {}, d.name), h('span', {}, `−${nf.format(Math.abs(d.amount))}원`))),
         );
       }));
 
+      // 마트 영수증: 종이에 찍힌 순서 그대로 품목, 단가, 수량, 금액
+      const minus = (n) => `${n < 0 ? '−' : ''}${nf.format(Math.abs(n))}`;
+      const paperSheet = () => h('div', { class: 'paper' },
+        h('p', { class: 'p-shop' }, receipt.storeLabel || tx.merchant),
+        when ? h('p', { class: 'p-when' }, `${when.date.replaceAll('-', '. ')}. ${when.time}`) : null,
+        h('table', { class: 'p-table' },
+          h('thead', {}, h('tr', {}, ['품목', '단가', '수량', '금액'].map(t => h('th', { scope: 'col' }, t)))),
+          h('tbody', {}, goods.map(g => [
+            h('tr', {},
+              h('td', {}, g.name),
+              h('td', {}, g.unitPrice != null ? nf.format(g.unitPrice) : ''),
+              h('td', {}, g.quantity != null ? nf.format(g.quantity) : ''),
+              h('td', {}, nf.format(g.amount)),
+            ),
+            (attached.get(g.lineNo) || []).map(d => h('tr', { class: 'p-dc' }, h('td', { colspan: '3' }, d.name), h('td', {}, minus(d.amount)))),
+          ])),
+        ),
+        h('div', { class: 'p-foot' },
+          h('div', {}, h('span', {}, '상품 합계'), h('span', {}, nf.format(receipt.itemsTotal))),
+          attachedSum ? h('div', {}, h('span', {}, '품목 할인'), h('span', {}, minus(attachedSum))) : null,
+          loose.map(l => h('div', {}, h('span', {}, l.name), h('span', {}, minus(l.amount)))),
+          h('div', { class: 'p-total' }, h('span', {}, '결제금액'), h('span', {}, `${nf.format(receipt.paidAmount)}원`)),
+        ),
+      );
+
       const sumRow = (name, amount, cls) => h('div', { class: cls || '' }, h('span', {}, name),
         h('span', {}, `${amount < 0 ? '−' : ''}${nf.format(Math.abs(amount))}원`));
-      const sum = h('div', { class: 'r-sum' },
+      const sum = () => h('div', { class: 'r-sum' },
         sumRow('상품 합계', receipt.itemsTotal),
         attachedSum ? sumRow('품목 할인', attachedSum) : null,
         loose.map(l => sumRow(l.name, l.amount)),
         sumRow('결제금액', receipt.paidAmount, 'total'),
       );
 
-      const paper = receipt.source === 'lottemart' ? '영수증' : '주문';
+      const kind = paper ? '영수증' : '주문';
       const matches = receipt.paidAmount === tx.amount;
       const check = matches
-        ? h('p', { class: 'r-check' }, `${paper} 결제금액과 이 내역의 금액이 같아요. 남은 돈은 결제금액으로 셉니다.`)
-        : h('p', { class: 'r-check is-off' }, `이 내역은 ${nf.format(tx.amount)}원인데 ${paper}은 ${nf.format(receipt.paidAmount)}원이에요. 내역을 고쳤다면 품목을 지우세요.`);
+        ? h('p', { class: 'r-check' }, `${kind} 결제금액과 이 내역의 금액이 같아요. 남은 돈은 결제금액으로 셉니다.`)
+        : h('p', { class: 'r-check is-off' }, `이 내역은 ${nf.format(tx.amount)}원인데 ${kind}은 ${nf.format(receipt.paidAmount)}원이에요. 내역을 고쳤다면 품목을 지우세요.`);
 
       const errorBox = h('p', { class: 'form-error', role: 'alert' });
       const edit = h('button', { class: 'btn btn-quiet', type: 'button' }, '내역 고치기');
@@ -765,14 +833,14 @@ export function createUI(root, handlers) {
           otherSeller ? h('p', { class: 'r-meta' }, `판매처 ${receipt.storeLabel}`) : null,
           h('span', { class: 'r-src' }, `${from}에서 가져옴, 품목 ${goods.length}개`),
         ),
-        itemList,
-        sum,
+        paper ? paperSheet() : [itemList(), sum()],
         check,
         errorBox,
         h('div', { class: 'dialog-actions' }, edit, drop),
         h('p', { class: 'hint' }, '품목을 지워도 결제 내역은 남아요. 수집 폰도 이 결제의 품목을 다시 가져오지 않아요.'),
       );
     });
+    if (paper) dialog.classList.add('is-paper');
   }
 
   /** 설정의 수집 폰 한 대: 마지막 소식과 가게별 상태 */
@@ -792,12 +860,14 @@ export function createUI(root, handlers) {
       ? h('ul', { class: 'store-list' }, keys.map(k => {
         const s = stores[k] || {};
         const state = s.state === 'not_ready' || !STORE_STATE[s.state] ? 'not_ready' : (s.enabled === false ? 'disabled' : s.state);
-        const tone = state === 'ok' ? 'ok' : (state === 'disabled' || state === 'not_ready' ? 'off' : 'warn');
+        // 한 번도 성공한 적이 없으면 '잘 읽고 있어요'라고 하지 않는다
+        const untried = state === 'ok' && !s.last_ok_at;
+        const tone = untried ? 'off' : state === 'ok' ? 'ok' : (state === 'disabled' || state === 'not_ready' ? 'off' : 'warn');
         const okAt = s.last_ok_at ? `, 마지막 성공 ${agoKo(s.last_ok_at, view.period.today)}` : '';
         return h('li', { class: `store is-${tone}` },
           h('span', { class: 'store-dot', 'aria-hidden': 'true' }),
           h('span', { class: 'store-name' }, STORE_NAME[k]),
-          h('span', { class: 'store-state' }, STORE_STATE[state] + (state === 'ok' ? okAt : '')),
+          h('span', { class: 'store-state' }, untried ? '아직 가져온 품목이 없어요' : STORE_STATE[state] + (state === 'ok' ? okAt : '')),
         );
       }))
       : null;
@@ -947,7 +1017,7 @@ export function createUI(root, handlers) {
           phoneCode.errorBox,
           h('hr', { class: 'divider' }),
           h('h3', { class: 'section-title' }, '품목 수집 폰'),
-          h('p', { class: 'hint' }, '집에 둔 수집 폰이 쇼핑 앱의 영수증·주문 상세를 열어 품목을 그 결제 밑에 붙여요. 수집 폰은 최근 3일 결제의 금액·시각·가게 이름만 읽고, 품목을 붙이는 것 말고는 내역을 바꾸지 못해요. 저녁 8시 30분에는 flex에서 내 출퇴근 시각을 읽어 갤럭시 앱에 넘겨요. 근무 기록은 이 웹앱에 보이지 않아요.'),
+          h('p', { class: 'hint' }, '집에 둔 수집 폰이 쇼핑 앱의 영수증·주문 상세를 열어 품목을 그 결제 밑에 붙여요. 온라인 주문은 상품 사진도 함께 붙여요. 수집 폰은 최근 35일 결제의 금액·시각·가게 이름만 읽고, 품목을 붙이는 것 말고는 내역을 바꾸지 못해요. 저녁 8시 30분에는 flex에서 내 출퇴근 시각을 읽어 갤럭시 앱에 넘겨요. 근무 기록은 이 웹앱에 보이지 않아요.'),
           tabletList,
           ...tabletCode.nodes,
           tabletCode.errorBox,

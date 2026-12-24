@@ -58,5 +58,5 @@ insert into public.devices (id, member_id, label, token_hash) values
   ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000001',
    '기존 테스트 폰', 'pre-collector-test-hash');
 insert into public.transactions (id, paid_on, amount, merchant, category, payer_id, source, device_id, external_id) values
-  ('20000000-0000-0000-0000-000000000001', '2026-01-10', 71290, '롯데마트 테스트점', 'grocery',
+  ('20000000-0000-0000-0000-000000000001', '2026-01-10', 68480, '롯데마트 테스트점', 'grocery',
    '00000000-0000-0000-0000-000000000001', 'auto', '10000000-0000-0000-0000-000000000001', 'migration-test');

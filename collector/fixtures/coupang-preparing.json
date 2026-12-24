@@ -1,0 +1,154 @@
+{
+ "package": "com.coupang.mobile",
+ "note": "모든 상품, 매장, 결제와 식별 정보는 지어낸 시험용 값입니다.",
+ "root": {
+  "cls": "FrameLayout",
+  "b": [
+   0,
+   0,
+   850,
+   1600
+  ],
+  "children": [
+   {
+    "cls": "TextView",
+    "id": "text_main_title",
+    "b": [
+     300,
+     10,
+     460,
+     70
+    ],
+    "text": "주문상세"
+   },
+   {
+    "cls": "WebView",
+    "b": [
+     0,
+     100,
+     850,
+     1500
+    ],
+    "scrollable": true,
+    "children": [
+     {
+      "cls": "View",
+      "id": "__next",
+      "children": [
+       {
+        "cls": "TextView",
+        "text": "2032. 3. 16 주문"
+       },
+       {
+        "cls": "TextView",
+        "text": "주문번호"
+       },
+       {
+        "cls": "TextView",
+        "text": "8300000000000003"
+       },
+       {
+        "cls": "View",
+        "text": "결제 정보",
+        "children": []
+       },
+       {
+        "cls": "View",
+        "text": "상품 가격27,400 원",
+        "children": []
+       },
+       {
+        "cls": "View",
+        "text": "배송비0 원",
+        "children": []
+       },
+       {
+        "cls": "View",
+        "text": "가상와우카드(예시) / 일시불27,400 원",
+        "children": []
+       },
+       {
+        "cls": "View",
+        "text": "총 결제금액27,400 원",
+        "children": []
+       },
+       {
+        "cls": "Button",
+        "clickable": true,
+        "text": "카드영수증 보기"
+       },
+       {
+        "cls": "TextView",
+        "text": "상품준비중"
+       },
+       {
+        "cls": "TextView",
+        "text": "내일(금) 새벽 도착"
+       },
+       {
+        "cls": "View",
+        "children": [
+         {
+          "cls": "View",
+          "clickable": true,
+          "children": [
+           {
+            "cls": "Image",
+            "desc": "가상 바람솔 주전자",
+            "b": [
+             35,
+             550,
+             235,
+             750
+            ]
+           }
+          ]
+         },
+         {
+          "cls": "View",
+          "clickable": true,
+          "children": [
+           {
+            "cls": "Image",
+            "desc": "LOGO_WOW",
+            "b": [
+             260,
+             610,
+             306,
+             632
+            ]
+           },
+           {
+            "cls": "TextView",
+            "text": "가상 바람솔 주전자"
+           }
+          ]
+         },
+         {
+          "cls": "TextView",
+          "text": "27,400 원1개"
+         },
+         {
+          "cls": "Button",
+          "clickable": true,
+          "text": "바로구매"
+         }
+        ]
+       },
+       {
+        "cls": "View",
+        "children": [
+         {
+          "cls": "Button",
+          "clickable": true,
+          "text": "주문 내역 삭제"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

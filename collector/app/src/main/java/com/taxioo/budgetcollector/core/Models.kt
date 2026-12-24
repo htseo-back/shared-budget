@@ -11,6 +11,7 @@ data class Shop(val id: String, val label: String, val packageName: String, val 
 object StoreMatcher {
     val stores = listOf(
         Shop("lottemart", "롯데마트", "com.lottemart.lmscp", true),
+        Shop("emart", "이마트", "com.emart.today", true),
         Shop("coupang", "쿠팡", "com.coupang.mobile", true),
         Shop("naverpay", "네이버플러스 스토어", "com.navercorp.navershopping", true),
         Shop("11st", "11번가", "com.elevenst", true),
@@ -22,6 +23,8 @@ object StoreMatcher {
     fun storeOf(merchant: String): String? {
         val s = compact(merchant).lowercase(java.util.Locale.ROOT)
         return when {
+            listOf("이마트24", "이마트몰", "에브리데이", "트레이더스", "노브랜드").any { it in s } -> null
+            "이마트" in s -> "emart"
             "롯데마트" in s -> "lottemart"
             "쿠팡이츠" in s || "coupangeats" in s -> "coupangeats"
             "쿠팡" in s || "coupang" in s -> "coupang"
@@ -77,7 +80,9 @@ data class Receipt(
 
 internal fun isDateOnlyShop(source: String) = source == "coupang" || source == "gmarket"
 
-fun hasShopTest(source: String): Boolean = isDateOnlyShop(source) || source == "naverpay" || source == "11st"
+fun isOrderShop(source: String) = isDateOnlyShop(source) || source == "naverpay" || source == "11st"
+fun isMart(source: String) = source == "lottemart" || source == "emart"
+fun hasShopTest(source: String) = isOrderShop(source) || isMart(source)
 
 object PaymentMatcher {
     fun matches(receipt: Receipt, payment: Payment): Boolean {

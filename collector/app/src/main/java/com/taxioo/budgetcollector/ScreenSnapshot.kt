@@ -4,6 +4,7 @@ import android.graphics.Rect
 import android.view.accessibility.AccessibilityNodeInfo
 import com.taxioo.budgetcollector.core.Bounds
 import com.taxioo.budgetcollector.core.CoupangParser
+import com.taxioo.budgetcollector.core.EmartParser
 import com.taxioo.budgetcollector.core.OrderSection
 import com.taxioo.budgetcollector.core.Recipes
 import com.taxioo.budgetcollector.core.ScreenNode
@@ -54,8 +55,9 @@ class ScreenSnapshot private constructor(
                 val label = section?.let { node.text?.takeIf { it.isNotBlank() } ?: node.contentDescription }
                 val keep = section?.include(label ?: "") != false
                 if (section?.stopped == true) stopped = true
-                val text = if (keep) node.text?.toString() else null
-                val desc = if (keep) node.contentDescription?.toString() else null
+                fun safeValue(value: CharSequence?) = if (detailSource == "emart") EmartParser.safeText(value) else value?.toString()
+                val text = if (keep) safeValue(node.text) else null
+                val desc = if (keep) safeValue(node.contentDescription) else null
                 // Keep the boundary heading, then stop before obtaining colleagues' nodes.
                 if (flex && FlexScreen.isHeading(ScreenNode(text = text, desc = desc), FlexScreen.COLLEAGUES)) stopped = true
                 if (detailSource == "gmarket" && text == Recipes.GMARKET_END ||

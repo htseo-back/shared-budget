@@ -1,6 +1,6 @@
 # 공동생활비 앱 (갤럭시) 약속
 
-`android/` — 패키지 `com.taxioo.sharedbudget`, 이름 "공동생활비", 버전 1.0.
+`android/` — 패키지 `com.taxioo.sharedbudget`, 이름 "공동생활비", 버전 1.2.
 내 자산 앱(다른 저장소) 1.2에 얹었던 공동생활비 기능을 옮겨 왔다. 장부 보기·카드 결제 나누기·저녁 확인이 이 앱 하나에 있다.
 이 저장소는 공개다. 실제 이름·카드 끝자리·결제 내용·연결 코드를 코드·시험·문서에 넣지 않는다.
 
@@ -76,6 +76,8 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 - 카드 방식을 바꾸거나 카드를 지우면 이미 보낸 결제도 그에 맞게 철회하거나 다시 보낸다(지금 동작과 같음).
 - 같은 알림이 다시 온 것은 하나로 본다: 카드와 글이 같고 10분 안이거나, 카드·금액·취소 여부·가게·분까지의 시각이 모두 같을 때(출처와 상관없이).
 - 이미 정해졌던 결제를 규칙·카드 방식 변경으로 다시 나눌 때, 그날 저녁 9시가 지났으면 `held`로 되돌리지 않고 바로 정한다.
+- 전체 되돌리기는 시작일 전의 선택까지 지우고 모든 가게를 잊는다. 시작일부터 직접 고르거나 가게 기억으로 정한 결제만 다시 나눈다.
+- 한 건을 되돌릴 때 그 가게를 잊으면 같은 가게의 자동 분류도 다시 정한다. 취소는 원래 결제를 따르고, 저녁 9시가 지난 결제는 바로 정한다.
 - 같은 결제가 앱 알림과 문자로 둘 다 오면 하나만 센다: 카드·금액·취소 여부가 같고 5분 안이며 `source`가 다르고, 가게 이름이 같거나 한쪽이 비었거나 한쪽이 다른 쪽을 포함할 때.
 
 읽는 카드 앱은 `Store.SOURCES`의 9개로 고정하고 켜고 끌 수 있다. 다른 앱 알림은 보지 않고 버린다. `QUERY_ALL_PACKAGES` 대신 `<queries>`에 그 9개만 적는다.
@@ -107,6 +109,8 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 | `POST /api/cards/unknown/forget` | 본문 `{ issuer, last4 }` → 위와 같음 |
 | `GET /api/payments?days=45` | `{ items: [{ id, paid_at, amount, merchant, card_name, cancel, share, rule, by, sent }] }` 최신 순. `days` 1~45 |
 | `PUT /api/payments/{id}` | 본문 `{ share: 'shared'\|'personal', remember }` → 바뀐 한 건 |
+| `POST /api/payments/reset` | 본문 없이 전체 되돌리기 → `{ payments: 직접 고른 결제 수(시작일 전 포함), shops: 잊은 가게 수 }` |
+| `POST /api/payments/undo` | 본문 `{ id: 양의 정수, forget: true 또는 false }` → 되돌린 한 건. `forget`을 빼면 가게 기억을 유지한다. 시작일 전이거나 직접 고르지 않은 결제는 404 |
 | `GET /api/rules`, `PUT /api/rules`, `POST /api/memory/forget` | CONTRACT.md 6장의 `/api/shared-budget/rules`·`memory/forget`과 같고, 고칠 수 없는 기본 목록 `grocery_base`, `solo_base`를 더한다 |
 | `POST /api/evening` | 저녁 정리를 지금 한 번 → 상태 |
 | `PUT /api/start` | 본문 `{ start_date }` → 상태 |
@@ -123,11 +127,12 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 ```
 { version, setup_done, connected, host, start_date, pending, sent_count, last_sent_at, last_error, retry_blocked,
-  review_count, held_count, card_count, work_synced_at, last_captured_at, hidden_count,
+  review_count, held_count, card_count, chosen_count, memory_count, work_synced_at, last_captured_at, hidden_count,
   notification_access, post_notifications, calendar_permission, sms_permission }
 ```
 
 - `setup_done` = 알림 읽기 허용 + 연결됨 + 카드 1장 이상.
+- `chosen_count`는 시작일부터 직접 고른 결제 수, `memory_count`는 기억한 가게 수다.
 - `last_captured_at` = 등록한 카드의 결제를 마지막으로 읽은 때. `hidden_count` = 안드로이드가 내용을 가려 못 읽은 카드 알림 수(최근 7일).
 
 ## 6. 껍데기와 저장소가 만나는 곳 (이름·인자 고정)
@@ -146,6 +151,8 @@ class Store(file: File) {
     fun noteHidden(now: LocalDateTime = 서울 지금)
     fun reviewCount(): Int
     fun status(device: JSONObject): JSONObject            // device의 값을 그대로 합치고 setup_done을 계산
+    internal fun resetChoices(): JSONObject
+    internal fun undoChoice(id: Long, forget: Boolean): JSONObject
     fun setConnection(code: String?)                       // 틀리면 InputError, null이면 끊기
     fun loadImport(text: String)                           // 틀리면 InputError
     fun send(transport: LedgerTransport)

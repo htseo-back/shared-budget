@@ -5,6 +5,7 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <queries>
         <package android:name="com.lottemart.lmscp" />
+        <package android:name="com.emart.today" />
         <package android:name="com.coupang.mobile" />
         <package android:name="com.navercorp.navershopping" />
         <package android:name="com.elevenst" />

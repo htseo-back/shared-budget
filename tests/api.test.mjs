@@ -185,18 +185,19 @@ const itemRow = {
 test('지운 영수증을 제외해 거래 ID별로 묶고 품목은 줄 번호 순으로 요청한다', async () => {
   const discount = { ...itemRow, line_no: 2, kind: 'discount', name: '쿠폰할인', unit_price: null,
     quantity: null, amount: -4660, applies_to: 1 };
-  const client = fakeClient([success([receiptRow]), success([itemRow, discount])]);
+  const client = fakeClient([success([{ ...receiptRow, photo_count: 1 }]), success([itemRow, discount])]);
   const receipts = await makeApi(client).listPurchaseReceipts(['tx-1', 'dismissed', 'tx-1']);
   assert.deepEqual(receipts, { 'tx-1': {
     transactionId: 'tx-1', source: 'naverpay', storeLabel: '테스트 브랜드스토어',
     purchasedAt: receiptRow.purchased_at, itemsTotal: 16610, discountTotal: 4660,
-    deliveryFee: 0, adjustTotal: 0, paidAmount: 11950, createdAt: receiptRow.created_at,
+    deliveryFee: 0, adjustTotal: 0, paidAmount: 11950, createdAt: receiptRow.created_at, photoCount: 1,
     lines: [
       { lineNo: 1, kind: 'item', name: itemRow.name, unitPrice: 16610, quantity: 1, amount: 16610, appliesTo: null },
       { lineNo: 2, kind: 'discount', name: '쿠폰할인', unitPrice: null, quantity: null, amount: -4660, appliesTo: 1 },
     ],
   } });
   assert.equal(client.calls[0].table, 'purchase_receipts');
+  assert.ok(client.calls[0].operations[0][1].split(',').includes('photo_count'));
   assert.deepEqual(client.calls[0].operations.slice(1, 3), [['in', 'transaction_id', ['tx-1', 'dismissed']], ['is', 'dismissed_at', null]]);
   assert.equal(client.calls[1].table, 'purchase_items');
   assert.deepEqual(client.calls[1].operations.slice(1, 4), [
@@ -236,6 +237,70 @@ test('거래 ID 목록이 길면 나누어 조회하며 각 묶음의 결과를 
   assert.deepEqual(Object.keys(result), [ids[0], ids.at(-1)]);
   const queries = client.calls.filter(({ table }) => table === 'purchase_receipts');
   assert.deepEqual(queries.map(({ operations }) => operations.find(([method]) => method === 'in')[2]), [ids.slice(0, 100), ids.slice(100)]);
+});
+
+test('사진 열이 없는 장부는 첫 조회만 다시 하고 이후에도 품목과 사진 수 0을 돌려준다', async () => {
+  for (const code of ['42703', '42P01', 'PGRST204', 'PGRST205']) {
+    const client = fakeClient([
+      { error: { code } }, success([receiptRow]), success([itemRow]), success([receiptRow]), success([itemRow]),
+    ]);
+    const api = makeApi(client);
+    for (let i = 0; i < 2; i++) {
+      const receipt = (await api.listPurchaseReceipts(['tx-1']))['tx-1'];
+      assert.equal(receipt.photoCount, 0);
+      assert.equal(receipt.lines[0].name, itemRow.name);
+    }
+    const reads = client.calls.filter(({ table }) => table === 'purchase_receipts');
+    assert.deepEqual(reads.map(({ operations }) => operations[0][1].includes('photo_count')), [true, false, false]);
+    assert.deepEqual(reads[0].operations.slice(1), reads[1].operations.slice(1));
+  }
+});
+
+test('사진 표가 없으면 빈 결과를 기억하고 다른 오류는 숨기지 않는다', async () => {
+  for (const code of ['42703', '42P01', 'PGRST204', 'PGRST205']) {
+    const client = fakeClient([{ error: { code } }]);
+    const api = makeApi(client);
+    assert.deepEqual(await api.listPurchasePhotos(['tx-1']), {});
+    assert.deepEqual(await api.listPurchasePhotos(['tx-2']), {});
+    assert.equal(client.calls.length, 1);
+  }
+  const client = fakeClient([{ error: { code: '42501' } }, { error: { message: 'offline' } }, success([])]);
+  const api = makeApi(client);
+  await assert.rejects(api.listPurchaseReceipts(['tx-1']), /권한/);
+  await assert.rejects(api.listPurchasePhotos(['tx-1']), /네트워크/);
+  assert.deepEqual(await api.listPurchasePhotos(['tx-1']), {});
+  assert.equal(client.calls.length, 3);
+});
+
+test('사진은 결제 20건씩 나눠 읽고 base64 글자로 된 값만 줄 번호별 JPEG 주소로 바꾼다', async () => {
+  const ids = Array.from({ length: 21 }, (_, i) => `tx-${i}`);
+  const client = fakeClient([success([
+    { transaction_id: ids[0], line_no: 7, image: '/9j/AA==' },
+    { transaction_id: ids[0], line_no: 1, image: '/9j/a+0=' },
+    ...['', null, 123, 'a\nb', '/9j/ ', 'data:image/jpeg;base64,AAA=', '<img>', 'x_y-']
+      .map((image, i) => ({ transaction_id: ids[1], line_no: i + 1, image })),
+  ]), success([{ transaction_id: ids[20], line_no: 3, image: '/9j/BA==' }])]);
+  const api = makeApi(client);
+  assert.deepEqual(await api.listPurchasePhotos([]), {});
+  assert.deepEqual(await api.listPurchasePhotos([...ids, ids[0]]), {
+    'tx-0': { 1: 'data:image/jpeg;base64,/9j/a+0=', 7: 'data:image/jpeg;base64,/9j/AA==' },
+    'tx-20': { 3: 'data:image/jpeg;base64,/9j/BA==' },
+  });
+  assert.ok(client.calls.every(({ table }) => table === 'purchase_photos'));
+  assert.deepEqual(client.calls.map(({ operations }) => operations[1]), [
+    ['in', 'transaction_id', ids.slice(0, 20)], ['in', 'transaction_id', ids.slice(20)],
+  ]);
+});
+
+test('한 묶음의 사진이 응답 한도를 넘으면 다음 페이지까지 읽는다', async () => {
+  const ids = ['a', 'b', 'c'];
+  const photos = ids.flatMap((id) => Array.from({ length: 200 }, (_, i) => ({
+    transaction_id: id, line_no: i + 1, image: '/9j/AA==',
+  })));
+  const client = fakeClient([success(photos.slice(0, 500)), success(photos.slice(500))]);
+  const result = await makeApi(client).listPurchasePhotos(ids);
+  assert.deepEqual(ids.map((id) => Object.keys(result[id]).length), [200, 200, 200]);
+  assert.deepEqual(client.calls.map(({ operations }) => operations.at(-1)), [['range', 0, 499], ['range', 500, 999]]);
 });
 
 test('품목 지우기는 영수증 dismissed_at만 현재 시각으로 바꾸고 삭제하지 않는다', async () => {

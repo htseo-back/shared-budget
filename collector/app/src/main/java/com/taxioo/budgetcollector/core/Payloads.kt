@@ -1,10 +1,21 @@
 package com.taxioo.budgetcollector.core
 
 import java.time.format.DateTimeFormatter
+import java.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
 
 object Payloads {
+    fun photos(receipt: Receipt, photos: List<ProductPhoto>): JSONArray {
+        val items = receipt.lines.filter { it.kind == "item" }.map { it.lineNo }.toSet()
+        require(isOrderShop(receipt.source) && receipt.valid() && photos.size in 1..50 &&
+            photos.map { it.lineNo }.distinct().size == photos.size &&
+            photos.all { it.valid() && it.lineNo in items }) { "상품 사진을 확인하지 못했어요" }
+        return JSONArray().also { out ->
+            for (photo in photos) out.put(JSONObject().put("line_no", photo.lineNo)
+                .put("image", Base64.getEncoder().encodeToString(photo.jpeg)))
+        }
+    }
     fun workDays(days: List<WorkDay>): JSONArray {
         require(days.size <= 40 && days.map { it.workDate }.distinct().size == days.size && days.all(WorkDay::valid)) {
             "근무 기록을 확인하지 못했어요"
@@ -36,7 +47,8 @@ object Payloads {
                     .put("amount", line.amount).put("applies_to", value(line.appliesTo)))
             } })
     }
-    fun status(appVersion: String, pending: Int, unreadable: Int, stores: Map<String, StoreStatus>, screenLocked: Boolean): JSONObject {
+    fun status(appVersion: String, pending: Int, unreadable: Int, stores: Map<String, StoreStatus>,
+               screenLocked: Boolean, missed: List<String>? = null): JSONObject {
         val output = JSONObject().put("app_version", appVersion.take(32)).put("pending", pending.coerceAtLeast(0))
             .put("unreadable", unreadable.coerceAtLeast(0)).put("screen_locked", screenLocked)
         val rows = JSONObject()
@@ -53,14 +65,37 @@ object Payloads {
                 }))
         }
         output.put("stores", rows)
-        // Truncate notes first. Reserve room for PostgreSQL jsonb's spaces after separators.
-        while (output.toString().toByteArray(Charsets.UTF_8).size > 3500 || jsonbBytes(output.toString()) > 4096) {
-            val longest = sources.maxByOrNull { rows.getJSONObject(it.id).getString("note").length }!!
-            val row = rows.getJSONObject(longest.id)
-            val note = row.getString("note")
-            check(note.isNotEmpty()) { "수집 상태가 너무 커요" }
-            row.put("note", note.dropLast(Character.charCount(note.codePointBefore(note.length))))
+        // Reserve space for the newest missed UUIDs first. PostgreSQL jsonb inserts spaces after separators.
+        val notes = sources.associate { it.id to rows.getJSONObject(it.id).getString("note") }
+        fun trimNotes(length: Int) {
+            for ((id, note) in notes) {
+                val clipped = note.take(length)
+                rows.getJSONObject(id).put("note", if (clipped.lastOrNull()?.isHighSurrogate() == true) clipped.dropLast(1) else clipped)
+            }
         }
+        fun fits(): Boolean {
+            val json = output.toString()
+            return (missed != null || json.toByteArray(Charsets.UTF_8).size <= 3500) && jsonbBytes(json) <= 4096
+        }
+        if (missed != null) {
+            trimNotes(0)
+            val ids = JSONArray()
+            output.put("missed", ids)
+            val uuid = Regex("[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}")
+            for (id in missed.distinct().filter(uuid::matches)) {
+                ids.put(id)
+                if (!fits()) { ids.remove(ids.length() - 1); break }
+            }
+        }
+        var low = 0
+        var high = notes.values.maxOf { it.length }
+        while (low < high) {
+            val mid = (low + high + 1) / 2
+            trimNotes(mid)
+            if (fits()) low = mid else high = mid - 1
+        }
+        trimNotes(low)
+        check(fits()) { "수집 상태가 너무 커요" }
         return output
     }
     internal fun jsonbBytes(json: String): Int {

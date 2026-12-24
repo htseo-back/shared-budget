@@ -191,12 +191,23 @@ internal class BudgetState {
         }
     }
 
+    fun reclassify(p: Payment, now: LocalDateTime) {
+        // 취소는 reconcile에서 바뀐 승인 결과를 따라간다.
+        val decision = if (!active(p) || p.facts.cancel) null else {
+            classify(p, cards.getValue(p.cardId).mode, evening = p.day.atTime(21, 0) <= now)
+        }
+        setDecision(p, decision)
+    }
+
     fun invalidate(now: LocalDateTime, matches: (Payment) -> Boolean) {
         for (p in payments.values) {
-            // 취소는 reconcile에서 바뀐 승인 결과를 따라간다.
-            if (p.decision?.by != "rule" || p.facts.cancel || !active(p) || !matches(p)) continue
-            setDecision(p, classify(p, cards.getValue(p.cardId).mode, evening = p.day.atTime(21, 0) <= now))
+            if (p.decision?.by != "rule" || p.facts.cancel || !matches(p)) continue
+            reclassify(p, now)
         }
+    }
+
+    fun invalidateMerchant(key: String, now: LocalDateTime) {
+        invalidate(now) { SharedRules.normalize(it.facts.merchant) == key }
     }
 
     fun classify(p: Payment, mode: String, evening: Boolean) = SharedRules.classify(
@@ -362,7 +373,12 @@ class Store(private val file: File, private val clock: () -> LocalDateTime = ::n
     fun addListener(l: () -> Unit) { synchronized(this) { listeners.add(l) } }
     fun removeListener(l: () -> Unit) { synchronized(this) { listeners.remove(l) } }
 
-    private inline fun <T> change(block: BudgetState.() -> T): T {
+    private inline fun <T> change(block: BudgetState.() -> T): T = change(block) { it }
+
+    // 취소의 응답도 원래 결제를 따라간 뒤의 값으로 만든다.
+    private inline fun changePayment(block: BudgetState.() -> Payment): JSONObject = change(block) { item(it) }
+
+    private inline fun <T, R> change(block: BudgetState.() -> T, read: BudgetState.(T) -> R): R {
         val (value, callbacks) = synchronized(this) {
             val result = state.block()
             state.reconcile()
@@ -372,7 +388,7 @@ class Store(private val file: File, private val clock: () -> LocalDateTime = ::n
                 state = readState()
                 throw InputError("변경을 저장하지 못했어요. 저장 공간을 확인해 주세요.")
             }
-            result to listeners.toList()
+            state.read(result) to listeners.toList()
         }
         callbacks.forEach { runCatching { it() } }
         return value
@@ -426,6 +442,8 @@ class Store(private val file: File, private val clock: () -> LocalDateTime = ::n
                     .putN("last_sent_at", lastSentAt).putN("last_error", lastError)
                     .put("retry_blocked", connection?.let { it.fingerprint == blockedFingerprint } ?: false)
                     .put("review_count", count("review")).put("held_count", count("held")).put("card_count", cards.size)
+                    .put("chosen_count", payments.values.count { it.decision?.by == "user" && active(it) })
+                    .put("memory_count", memory.size)
                     .putN("work_synced_at", workSyncedAt).putN("last_captured_at", lastCapturedAt)
                     .put("hidden_count", hidden.count { it in now.minusDays(7)..now })
             }
@@ -517,7 +535,7 @@ class Store(private val file: File, private val clock: () -> LocalDateTime = ::n
         JSONObject().put("items", JSONArray(rows.map { item(it) }))
     }
 
-    internal fun updatePayment(id: Long, share: String, remember: Boolean = false): JSONObject = change {
+    internal fun updatePayment(id: Long, share: String, remember: Boolean = false): JSONObject = changePayment {
         if (share !in setOf("shared", "personal")) throw InputError("공동 또는 개인을 골라 주세요.")
         val p = payments[id]?.takeIf { active(it) } ?: throw MissingItem()
         setDecision(p, ShareDecision(share, "user", "user"))
@@ -525,9 +543,35 @@ class Store(private val file: File, private val clock: () -> LocalDateTime = ::n
         val key = SharedRules.normalize(merchant)
         if (remember && key.isNotEmpty()) {
             memory[key] = MerchantMemory(key, merchant, share, LedgerPayment.sentAt())
-            invalidate(clock()) { SharedRules.normalize(it.facts.merchant) == key }
+            invalidateMerchant(key, clock())
         }
-        item(p)
+        p
+    }
+
+    internal fun resetChoices(): JSONObject = change {
+        val now = clock()
+        val shops = memory.size
+        memory.clear()
+        var chosen = 0
+        for (p in payments.values) {
+            val decision = p.decision ?: continue
+            val userChoice = decision.by == "user"
+            if (!userChoice && decision.rule != "memory") continue
+            if (userChoice) chosen++
+            reclassify(p, now)
+        }
+        JSONObject().put("payments", chosen).put("shops", shops)
+    }
+
+    internal fun undoChoice(id: Long, forget: Boolean): JSONObject = changePayment {
+        val p = payments[id]?.takeIf { active(it) && it.decision?.by == "user" } ?: throw MissingItem()
+        val now = clock()
+        if (forget) {
+            val key = SharedRules.normalize(p.facts.merchant)
+            if (memory.remove(key) != null) invalidateMerchant(key, now)
+        }
+        reclassify(p, now)
+        p
     }
 
     @Synchronized
@@ -559,7 +603,7 @@ class Store(private val file: File, private val clock: () -> LocalDateTime = ::n
         if (normalized.isEmpty()) throw InputError("기억한 가게를 골라 주세요.")
         change {
             if (memory.remove(normalized) == null) return
-            invalidate(clock()) { SharedRules.normalize(it.facts.merchant) == normalized }
+            invalidateMerchant(normalized, clock())
         }
     }
 

@@ -14,11 +14,17 @@ internal fun seoul(value: String, pattern: String): OffsetDateTime =
 class LotteMartParser : ReceiptParser {
     override fun parse(root: ScreenNode): Receipt? = try { read(root)?.takeIf { it.valid() } } catch (_: Exception) { null }
     private fun read(root: ScreenNode): Receipt? {
-        val all = root.parserTexts()
+        val popup = root.nodes().filter { it.viewId?.substringAfterLast('/') == "receiptOfflineDetailPopup" }
+        val all = (if (popup.isEmpty()) root else popup.single()).parserTexts()
+        if (all.any { it.startsWith("스마트영수증 ") && it != Recipes.LOTTE_DETAIL }) return null
         // The receipt identity can be printed below the private card/points section.
         // Only this exact numeric identity is extracted there; it is hashed before transmission.
-        val rawKey = all.firstOrNull { it.matches(Regex("\\d{26}")) } ?: return null
-        val text = all.takeWhile { !it.startsWith("청구액") }
+        val boundary = all.indexOfFirst { it.startsWith("결제금액") }
+        if (boundary < 0) return null
+        val footer = all.drop(boundary + 1)
+        val rawKey = footer.firstOrNull { it.matches(Regex("\\d{26}")) } ?: return null
+        val text = all.take(boundary + 1) + footer.takeWhile { !it.startsWith("청구액") }
+            .filter { it.startsWith("단수할인") }
         val store = text.firstOrNull { it.startsWith("롯데쇼핑(주)") }?.removePrefix("롯데쇼핑(주)")?.trim() ?: return null
         val stamp = text.firstNotNullOfOrNull { Regex("^\\[등록] (\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2})").find(it)?.groupValues?.get(1) } ?: return null
         val lines = mutableListOf<ReceiptLine>()
@@ -28,28 +34,33 @@ class LotteMartParser : ReceiptParser {
         var discounts: Int? = null
         var paid: Int? = null
         val item = Regex("^\\d{3}\\s+\\*?(.+)$")
-        val prices = Regex("^(?:\\*?\\d{8,}\\s+)?([\\d,]+)\\s+(\\d{1,4})\\s+([\\d,]+)$")
+        val prices = Regex("""^(?:\*?(?:\d{8,}|\[중량]\s*($WON_NUMBER(?:\.\d+)?\s*(?:kg|g)))\s+)?($WON_NUMBER)\s+([1-9]\d{0,3})\s+($WON_NUMBER)$""")
+        val barcode = Regex("""\*?\d+(?:\s+\d+)*""")
         val discount = Regex("^\\[([^]]+)]\\s*(.*?)\\s+(-[\\d,]+)$")
         for (s in text) {
+            if (pendingName != null) {
+                val p = prices.matchEntire(s)?.groupValues
+                if (p == null) {
+                    if (barcode.matches(s)) continue
+                    return null
+                }
+                val number = lines.size + 1
+                val weight = compact(p[1])
+                val name = if (weight.isEmpty()) pendingName else "$pendingName $weight"
+                lines += ReceiptLine(number, "item", name, money(p[4]), money(p[2]), p[3].toInt())
+                lastItem = number
+                pendingName = null
+                continue
+            }
             val title = item.matchEntire(s)
-            if (title != null) {
-                if (pendingName != null) return null
+            if (title != null && items == null) {
                 pendingName = title.groupValues[1].trim()
                 continue
             }
-            if (pendingName != null) {
-                val p = prices.matchEntire(s)
-                if (p != null) {
-                    val number = lines.size + 1
-                    lines += ReceiptLine(number, "item", pendingName, money(p.groupValues[3]), money(p.groupValues[1]), p.groupValues[2].toInt())
-                    lastItem = number
-                    pendingName = null
-                    continue
-                }
-            }
-            val d = discount.matchEntire(s)
+            if (s.removePrefix("*").startsWith("[중량]")) return null
+            val d = if (items == null) discount.matchEntire(s) else null
             if (d != null) {
-                if (lastItem == null || pendingName != null) return null
+                if (lastItem == null) return null
                 lines += ReceiptLine(lines.size + 1, "discount", "${d.groupValues[1]} ${d.groupValues[2]}".trim(), money(d.groupValues[3]), appliesTo = lastItem)
                 continue
             }
@@ -61,7 +72,7 @@ class LotteMartParser : ReceiptParser {
         }
         if (pendingName != null) return null
         return Receipt("lottemart", store, seoul(stamp, "yyyy-MM-dd HH:mm"), lines,
-            items ?: return null, discounts ?: return null, 0,
+            items ?: return null, discounts ?: 0, 0,
             Math.toIntExact(lines.filter { it.kind == "adjust" }.sumOf { it.amount.toLong() }), paid ?: return null, rawKey)
     }
 }

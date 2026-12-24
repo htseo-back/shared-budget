@@ -26,4 +26,17 @@ class LedgerAddressTest {
             assertFalse(path, LedgerAddress.allows(LedgerAddress.HOME + path))
         }
     }
+
+    @Test fun shopSearchOpensOnlyTheKnownSearchPages() {
+        for (address in listOf("https://m.coupang.com/nm/search?q=%EC%9A%B0%EC%9C%A0",
+            "https://m.search.naver.com/search.naver?query=a", "https://search.11st.co.kr/MW/search?searchKeyword=a",
+            "https://m.gmarket.co.kr/n/search?keyword=a", "https://m.auction.co.kr/n/search?keyword=a")) {
+            assertTrue(address, ShopSearchAddress.allows(address))
+            assertFalse(address, LedgerAddress.allows(address))
+        }
+        for (address in listOf(null, "", "http://m.coupang.com/nm/search?q=a", "https://m.coupang.com/", "https://m.coupang.com/nm/search/../cart",
+            "https://m.coupang.com.example.com/nm/search?q=a", "https://user@m.coupang.com/nm/search?q=a",
+            "https://m.coupang.com:8443/nm/search?q=a", "intent://m.coupang.com/nm/search#Intent;end", LedgerAddress.HOME))
+            assertFalse(address.toString(), ShopSearchAddress.allows(address))
+    }
 }

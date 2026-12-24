@@ -98,9 +98,11 @@ create table if not exists public.purchase_receipts (
   created_at timestamptz not null default now(),
   check (items_total::bigint - discount_total + delivery_fee + adjust_total = paid_amount)
 );
+alter table public.purchase_receipts add column if not exists
+  photo_count integer not null default 0 check (photo_count between 0 and 200);
 alter table public.purchase_receipts drop constraint if exists purchase_receipts_source_check;
 alter table public.purchase_receipts add constraint purchase_receipts_source_check
-  check (source in ('lottemart', 'coupang', 'naverpay', '11st', 'gmarket', 'auction', 'baemin', 'coupangeats'));
+  check (source in ('lottemart', 'emart', 'coupang', 'naverpay', '11st', 'gmarket', 'auction', 'baemin', 'coupangeats'));
 
 create table if not exists public.purchase_items (
   transaction_id uuid not null references public.purchase_receipts(transaction_id) on delete cascade,
@@ -117,6 +119,20 @@ create table if not exists public.purchase_items (
   check (kind = 'discount' or applies_to is null),
   check ((kind in ('item', 'delivery') and amount >= 0)
     or (kind = 'discount' and amount <= 0) or kind = 'adjust')
+);
+
+create table if not exists public.purchase_photos (
+  transaction_id uuid not null,
+  line_no integer not null,
+  -- JPEG의 첫 세 바이트 FF D8 FF는 base64의 첫 네 글자 /9j/입니다.
+  image text not null check (case
+    when octet_length(image) between 136 and 53336 and octet_length(image) % 4 = 0
+      and image ~ '^/9j/[A-Za-z0-9+/]+={0,2}$'
+    then octet_length(decode(image, 'base64')) between 100 and 40000
+    else false end),
+  created_at timestamptz not null default now(),
+  primary key (transaction_id, line_no),
+  foreign key (transaction_id, line_no) references public.purchase_items(transaction_id, line_no) on delete cascade
 );
 
 create or replace function public.is_member()
@@ -147,6 +163,7 @@ alter table public.transactions enable row level security;
 alter table public.devices enable row level security;
 alter table public.purchase_receipts enable row level security;
 alter table public.purchase_items enable row level security;
+alter table public.purchase_photos enable row level security;
 alter table public.transfers enable row level security;
 alter table public.work_days enable row level security;
 
@@ -199,10 +216,13 @@ create policy purchase_receipts_dismiss on public.purchase_receipts for update t
 drop policy if exists purchase_items_read on public.purchase_items;
 create policy purchase_items_read on public.purchase_items for select to authenticated
   using ((select public.is_member()));
+drop policy if exists purchase_photos_read on public.purchase_photos;
+create policy purchase_photos_read on public.purchase_photos for select to authenticated
+  using ((select public.is_member()));
 
 -- Supabase의 기본 표 권한도 회수하고 필요한 열만 허용합니다.
 revoke all on public.members, public.settings, public.transactions, public.devices,
-  public.purchase_receipts, public.purchase_items, public.transfers, public.work_days
+  public.purchase_receipts, public.purchase_items, public.purchase_photos, public.transfers, public.work_days
   from public, anon, authenticated;
 revoke all (user_id, display_name, created_at) on public.members from public, anon, authenticated;
 revoke all (id, total_budget, grocery_budget, month_start_day) on public.settings from public, anon, authenticated;
@@ -211,10 +231,12 @@ revoke all (id, paid_on, paid_at, amount, merchant, category, payer_id, source, 
 revoke all (id, member_id, label, token_hash, created_at, last_used_at, revoked_at, kind, status, status_at)
   on public.devices from public, anon, authenticated;
 revoke all (transaction_id, device_id, source, store_label, purchased_at, items_total,
-  discount_total, delivery_fee, adjust_total, paid_amount, receipt_key, dismissed_at, created_at)
+  discount_total, delivery_fee, adjust_total, paid_amount, receipt_key, dismissed_at, created_at, photo_count)
   on public.purchase_receipts from public, anon, authenticated;
 revoke all (transaction_id, line_no, kind, name, unit_price, quantity, amount, applies_to)
   on public.purchase_items from public, anon, authenticated;
+revoke all (transaction_id, line_no, image, created_at)
+  on public.purchase_photos from public, anon, authenticated;
 revoke all (id, sent_on, amount, from_member, to_member, memo, created_by, created_at)
   on public.transfers from public, anon, authenticated;
 -- 근무 기록은 기기 RPC 전용이며, 로그인한 명단 사용자에게도 공개하지 않습니다.
@@ -222,7 +244,7 @@ revoke all (work_date, kind, start_at, end_at, leaves, read_at, device_id)
   on public.work_days from public, anon, authenticated;
 grant usage on schema public to anon, authenticated;
 grant select on public.members, public.settings, public.transactions to authenticated;
-grant select on public.purchase_receipts, public.purchase_items to authenticated;
+grant select on public.purchase_receipts, public.purchase_items, public.purchase_photos to authenticated;
 grant update (dismissed_at) on public.purchase_receipts to authenticated;
 grant update (total_budget, grocery_budget, month_start_day) on public.settings to authenticated;
 -- 자동 입력 식별자는 RPC만 기록합니다. 사용자는 자동 거래의 금액/분류 등만 정정할 수 있습니다.
@@ -336,7 +358,7 @@ begin
   if not found then
     raise exception 'invalid device code' using errcode = '28000';
   end if;
-  -- purchase_receipts와 purchase_items의 ON DELETE CASCADE가 품목도 지웁니다.
+  -- ON DELETE CASCADE로 영수증과 품목, 상품 사진도 함께 지웁니다.
   delete from public.transactions
     where device_id = v_device_id and source = 'auto' and external_id = p_external_id;
   get diagnostics v_removed = row_count;
@@ -547,15 +569,15 @@ begin
   if not found then
     raise exception 'invalid device code' using errcode = '28000';
   end if;
-  select coalesce(json_agg(p order by p.paid_at, p.id), '[]'::json) into v_payments
+  select coalesce(json_agg(p order by p.paid_at desc, p.id), '[]'::json) into v_payments
     from (
       select t.id, t.amount, t.merchant, t.paid_at
       from public.transactions t
       where t.source = 'auto' and t.amount > 0
-        and t.paid_at between now() - interval '3 days' and now()
+        and t.paid_at between now() - interval '35 days' and now()
         and not exists (select 1 from public.purchase_receipts r where r.transaction_id = t.id)
-      order by t.paid_at, t.id
-      limit 50
+      order by t.paid_at desc, t.id
+      limit 200
     ) p;
   update public.devices set last_used_at = clock_timestamp() where id = v_device_id;
   return v_payments;
@@ -597,7 +619,7 @@ begin
     return json_build_object('status', 'duplicate');
   end if;
   if v_payment.source <> 'auto' or v_payment.amount <= 0 or v_payment.paid_at is null
-      or not (v_payment.paid_at between now() - interval '3 days' and now()) then
+      or not (v_payment.paid_at between now() - interval '35 days' and now()) then
     return json_build_object('status', 'not_found');
   end if;
 
@@ -700,6 +722,75 @@ begin
 end;
 $$;
 
+create or replace function public.collector_put_photos(
+  p_token text, p_transaction_id uuid, p_photos jsonb
+)
+returns json
+language plpgsql security definer
+set search_path = ''
+as $$
+declare
+  v_device_id uuid;
+  v_photo jsonb;
+  v_line_no integer;
+  v_saved_lines integer[] := array[]::integer[];
+begin
+  select id into v_device_id from public.devices
+    where token_hash = encode(extensions.digest(p_token, 'sha256'), 'hex')
+      and revoked_at is null and kind = 'collector'
+    for update;
+  if not found then
+    raise exception 'invalid device code' using errcode = '28000';
+  end if;
+  update public.devices set last_used_at = clock_timestamp() where id = v_device_id;
+
+  -- 영수증을 보낸 기기만 사진을 붙입니다. 저장 도중 품목 지우기와 겹치지 않게 합니다.
+  perform 1 from public.purchase_receipts
+    where transaction_id = p_transaction_id and device_id = v_device_id and dismissed_at is null
+    for update;
+  if not found then
+    return json_build_object('status', 'not_found');
+  end if;
+  if jsonb_typeof(p_photos) is distinct from 'array' then
+    return json_build_object('status', 'invalid');
+  end if;
+  if jsonb_array_length(p_photos) not between 1 and 50 then
+    return json_build_object('status', 'invalid');
+  end if;
+
+  for v_photo in select value from jsonb_array_elements(p_photos) loop
+    if jsonb_typeof(v_photo -> 'line_no') is distinct from 'number'
+        or (v_photo ->> 'line_no') !~ '^[1-9][0-9]{0,2}$'
+        or jsonb_typeof(v_photo -> 'image') is distinct from 'string' then
+      continue;
+    end if;
+    v_line_no := (v_photo ->> 'line_no')::integer;
+    if v_line_no = any(v_saved_lines) or not exists (
+      select 1 from public.purchase_items
+      where transaction_id = p_transaction_id and line_no = v_line_no and kind = 'item'
+    ) then
+      continue;
+    end if;
+    -- 한 줄에서 처음 저장한 사진을 유지하고, 잘못된 사진의 원문은 돌려주지 않습니다.
+    begin
+      insert into public.purchase_photos (transaction_id, line_no, image)
+        values (p_transaction_id, v_line_no, v_photo ->> 'image')
+        on conflict (transaction_id, line_no) do update set image = excluded.image;
+      v_saved_lines := array_append(v_saved_lines, v_line_no);
+    exception when data_exception or check_violation then
+      continue;
+    end;
+  end loop;
+
+  -- 큰 사진은 실시간 발행에서 빼고 영수증 구독으로 개수를 알립니다.
+  update public.purchase_receipts set photo_count = (
+    select count(*) from public.purchase_photos where transaction_id = p_transaction_id
+  ) where transaction_id = p_transaction_id;
+  return json_build_object('status', 'ok', 'saved', cardinality(v_saved_lines),
+    'skipped', jsonb_array_length(p_photos) - cardinality(v_saved_lines));
+end;
+$$;
+
 create or replace function public.collector_report_status(p_token text, p_status jsonb)
 returns json
 language plpgsql security definer
@@ -765,19 +856,22 @@ revoke all on function public.ingest_card_payment(text, integer, text, timestamp
   from public, anon, authenticated;
 revoke all on function public.add_member(text, text) from public, anon, authenticated;
 revoke all on function public.collector_pending_payments(text),
-  public.collector_submit_purchase(text, uuid, jsonb), public.collector_report_status(text, jsonb)
+  public.collector_submit_purchase(text, uuid, jsonb), public.collector_put_photos(text, uuid, jsonb),
+  public.collector_report_status(text, jsonb)
   from public, anon, authenticated;
 revoke all on function public.withdraw_card_payment(text, text), public.card_report_status(text, jsonb),
   public.card_work_days(text, date), public.collector_put_work_days(text, jsonb)
   from public, anon, authenticated;
--- Supabase의 기본 권한 설정으로 service_role에 자동 부여된 함수 실행 권한도 제거합니다.
+-- Supabase의 기본 설정으로 service_role에 자동 부여된 사진 표와 함수 권한도 제거합니다.
 do $$
 begin
   if exists (select 1 from pg_catalog.pg_roles where rolname = 'service_role') then
+    execute 'revoke all on public.purchase_photos from service_role';
+    execute 'revoke all (transaction_id, line_no, image, created_at) on public.purchase_photos from service_role';
     execute 'revoke all on function public.is_member(), public.touch_transaction_updated_at(),
       public.create_device(text, text), public.add_member(text, text),
       public.collector_pending_payments(text), public.collector_submit_purchase(text, uuid, jsonb),
-      public.collector_report_status(text, jsonb),
+      public.collector_put_photos(text, uuid, jsonb), public.collector_report_status(text, jsonb),
       public.withdraw_card_payment(text, text), public.card_report_status(text, jsonb),
       public.card_work_days(text, date), public.collector_put_work_days(text, jsonb),
       public.ingest_card_payment(text, integer, text, timestamptz, text, text, boolean) from service_role';
@@ -789,7 +883,8 @@ grant execute on function public.create_device(text, text) to authenticated;
 grant execute on function public.ingest_card_payment(text, integer, text, timestamptz, text, text, boolean)
   to anon, authenticated;
 grant execute on function public.collector_pending_payments(text),
-  public.collector_submit_purchase(text, uuid, jsonb), public.collector_report_status(text, jsonb)
+  public.collector_submit_purchase(text, uuid, jsonb), public.collector_put_photos(text, uuid, jsonb),
+  public.collector_report_status(text, jsonb)
   to anon, authenticated;
 grant execute on function public.withdraw_card_payment(text, text), public.card_report_status(text, jsonb),
   public.card_work_days(text, date), public.collector_put_work_days(text, jsonb)

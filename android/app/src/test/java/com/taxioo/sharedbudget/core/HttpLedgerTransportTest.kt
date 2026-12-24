@@ -57,11 +57,12 @@ class HttpLedgerTransportTest : StoreFixture() {
         assertEquals("/rest/v1/rpc/withdraw_card_payment", request.url.path)
         assertEquals(setOf("p_token", "p_external_id"), request.body().keys().asSequence().toSet())
 
-        assertTrue(transport(200, """{"status":"ok"}""").reportStatus(connection, "1.0", 1000).reported)
+        assertTrue(transport(200, """{"status":"ok"}""").reportStatus(connection, "1.1", 1000).reported)
         assertEquals("/rest/v1/rpc/card_report_status", request.url.path)
         assertEquals(setOf("p_token", "p_status"), request.body().keys().asSequence().toSet())
         val status = request.body().getJSONObject("p_status")
         assertEquals(setOf("app_version", "pending_review"), status.keys().asSequence().toSet())
+        assertEquals("1.1", status.getString("app_version"))
         assertEquals(999, status.getInt("pending_review"))
 
         val work = WorkDay(date, "none")

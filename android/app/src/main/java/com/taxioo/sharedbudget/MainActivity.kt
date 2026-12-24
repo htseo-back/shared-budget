@@ -2,6 +2,7 @@ package com.taxioo.sharedbudget
 
 import android.Manifest
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Bitmap
@@ -195,8 +196,19 @@ class MainActivity : Activity() {
     }
 
     private inner class LedgerClient : WebViewClient() {
-        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) =
-            request.isForMainFrame && !LedgerAddress.allows(request.url.toString())
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+            if (!request.isForMainFrame || LedgerAddress.allows(request.url.toString())) return false
+            if (request.hasGesture() && ShopSearchAddress.allows(request.url.toString())) openShop(request.url)
+            return true
+        }
+
+        private fun openShop(address: Uri) {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, address).addCategory(Intent.CATEGORY_BROWSABLE))
+            } catch (_: ActivityNotFoundException) {
+                Toast.makeText(this@MainActivity, "이 주소를 열 앱이 없어요.", Toast.LENGTH_SHORT).show()
+            }
+        }
 
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
             if (request.isForMainFrame && !LedgerAddress.allows(request.url.toString())) notFound() else null

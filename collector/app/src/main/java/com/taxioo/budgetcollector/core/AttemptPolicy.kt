@@ -19,22 +19,38 @@ data class StoreStatus(
     val lastOkAt: Instant? = null, val openedOn: LocalDate? = null, val openedCount: Int = 0,
     val note: String = "",
 )
+data class PaymentAttempt(val count: Int = 0, val last: Instant? = null, val dateMisses: Int = 0) {
+    fun missed(source: String) = count >= AttemptPolicy.MAX_ATTEMPTS || isOrderShop(source) && dateMisses >= 2
+}
+
 class AttemptPolicy(private val clock: Clock = Clock.systemUTC()) {
+    companion object {
+        const val WINDOW_DAYS = 35L
+        const val MAX_ATTEMPTS = 6
+    }
     fun expired(payment: Payment) = expired(payment.paidAt.toInstant())
-    fun expired(paidAt: Instant) = clock.instant().isAfter(paidAt.plus(Duration.ofDays(3)))
+    fun expired(paidAt: Instant) = clock.instant().isAfter(paidAt.plus(Duration.ofDays(WINDOW_DAYS)))
     fun unreadable(paidAt: Instant, attemptCount: Int) = attemptCount > 0 && expired(paidAt)
     fun deviceReady(lastScreenLockedAt: Instant?) = lastScreenLockedAt == null ||
         !clock.instant().isBefore(lastScreenLockedAt.plus(Duration.ofHours(1)))
-    fun eligible(payment: Payment, status: StoreStatus, lastAttempt: Instant?, dateMisses: Int = 0): Boolean {
+    fun eligible(payment: Payment, status: StoreStatus, lastAttempt: Instant?, dateMisses: Int = 0, attemptCount: Int = 0): Boolean {
         val now = clock.instant()
         val store = StoreMatcher.storeOf(payment.merchant) ?: return false
         if (!StoreMatcher.shop(store).supported || !status.enabled || status.state in setOf(StoreState.DISABLED, StoreState.NOT_READY)) return false
-        if (hasShopTest(store) && dateMisses >= 2) return false
+        if (PaymentAttempt(attemptCount, lastAttempt, dateMisses).missed(store)) return false
         if (expired(payment) || now.isBefore(payment.paidAt.toInstant().plus(Duration.ofMinutes(10)))) return false
-        if (lastAttempt != null && now.isBefore(lastAttempt.plus(Duration.ofHours(1)))) return false
+        val hours = if (attemptCount < 3) 1L else 6L
+        if (lastAttempt != null && now.isBefore(lastAttempt.plus(Duration.ofHours(hours)))) return false
         if (status.pauseUntil != null && now.isBefore(status.pauseUntil)) return false
         return status.openedOn != now.atZone(SEOUL).toLocalDate() || status.openedCount < 12
     }
+    fun nextPayment(pending: List<Payment>, statuses: Map<String, StoreStatus>, attempts: Map<String, PaymentAttempt>): Payment? =
+        pending.filter { payment ->
+            val source = StoreMatcher.storeOf(payment.merchant) ?: return@filter false
+            val attempt = attempts[payment.id] ?: PaymentAttempt()
+            eligible(payment, statuses[source] ?: return@filter false, attempt.last, attempt.dateMisses, attempt.count)
+        }.minWithOrNull(compareBy<Payment> { attempts[it.id]?.count ?: 0 }
+            .thenByDescending { it.paidAt.toInstant() }.thenBy { it.id })
     fun pauseUntil(state: String): Instant? = when (state) {
         StoreState.LOGIN -> clock.instant().plus(Duration.ofHours(6))
         StoreState.BLOCKED -> clock.instant().plus(Duration.ofHours(24))

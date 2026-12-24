@@ -1,0 +1,123 @@
+{
+ "package": "com.emart.today",
+ "note": "모든 상품, 매장, 결제와 식별 정보는 지어낸 시험용 값입니다.",
+ "root": {
+  "cls": "FrameLayout",
+  "children": [
+   {
+    "cls": "WebView",
+    "b": [
+     0,
+     100,
+     850,
+     1500
+    ],
+    "scrollable": true,
+    "children": [
+     {
+      "cls": "View",
+      "text": "가상 요리 카드",
+      "clickable": true,
+      "b": [
+       40,
+       1200,
+       600,
+       1500
+      ],
+      "children": []
+     },
+     {
+      "cls": "NavigationView",
+      "id": "ern-bottom",
+      "b": [
+       0,
+       1300,
+       850,
+       1500
+      ],
+      "children": [
+       {
+        "cls": "View",
+        "desc": "영수증",
+        "clickable": true,
+        "b": [
+         280,
+         1300,
+         420,
+         1480
+        ],
+        "children": [
+         {
+          "cls": "TextView",
+          "text": "영수증"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "cls": "Button",
+      "clickable": true,
+      "b": [
+       460,
+       880,
+       650,
+       980
+      ],
+      "text": "레이어 닫기"
+     },
+     {
+      "cls": "Button",
+      "clickable": true,
+      "b": [
+       460,
+       880,
+       650,
+       980
+      ],
+      "text": "말풍선 닫기"
+     }
+    ]
+   },
+   {
+    "cls": "AlertDialog",
+    "b": [
+     50,
+     250,
+     800,
+     1000
+    ],
+    "children": [
+     {
+      "cls": "View",
+      "children": [
+       {
+        "cls": "CheckBox",
+        "clickable": true,
+        "checkable": true,
+        "b": [
+         10,
+         170,
+         210,
+         220
+        ],
+        "text": "다시 보지 않기"
+       },
+       {
+        "cls": "Button",
+        "clickable": true,
+        "b": [
+         460,
+         880,
+         650,
+         980
+        ],
+        "text": "닫기"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

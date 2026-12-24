@@ -28,8 +28,13 @@ object Recipes {
     const val LOTTE_TAB = "스마트영수증"
     const val LOTTE_LIST = "구매내역"
     const val LOTTE_PREVIOUS = "이전달"
-    const val LOTTE_DETAIL = "결제금액"
-    const val LOTTE_END = "단수할인"
+    const val LOTTE_DETAIL = "스마트영수증 결제"
+    const val LOTTE_END = "결제금액"
+    const val EMART_TAB = "영수증"
+    const val EMART_LIST = "모바일 영수증"
+    const val EMART_PREVIOUS = "이전달 보기"
+    const val EMART_DETAIL = "모바일영수증"
+    const val EMART_END = "결제대상금액"
     const val NAVER_TAB = "마이쇼핑"
     const val NAVER_LIST = "주문/배송내역"
     const val NAVER_HEADER = "마이쇼핑 주문/배송내역"
@@ -57,8 +62,11 @@ object Recipes {
     const val COUPANG_END = "주문 내역 삭제"
     const val GMARKET_END = "배송정보"
     const val MAX_RUN_MS = 90000L
-    const val MAX_ORDER_RUN_MS = 150000L
-    fun maxRunMs(source: String) = if (hasShopTest(source)) MAX_ORDER_RUN_MS else MAX_RUN_MS
+    const val MAX_ORDER_RUN_MS = 180000L
+    const val MAX_PHOTO_MS = 40000L // Included in the order deadline.
+    const val MAX_MONTH_STEPS = 2
+    private const val ORDER_SCROLLS = 12
+    fun maxRunMs(source: String) = if (isOrderShop(source)) MAX_ORDER_RUN_MS else MAX_RUN_MS
     const val WEB_SETTLE_MS = 2500L
     const val WEB_REPEAT_MS = 4000L
     const val MIN_TAP_DELAY_MS = 800L
@@ -67,26 +75,37 @@ object Recipes {
         "lottemart" -> listOf(Step.Launch(StoreMatcher.shop(source).packageName), Step.TapLabel(LOTTE_TAB),
             Step.WaitFor(LOTTE_LIST), Step.FindRow(previousMonth = LOTTE_PREVIOUS),
             Step.WaitFor(LOTTE_DETAIL), Step.ReadDetail(LOTTE_END))
+        "emart" -> listOf(Step.Launch(StoreMatcher.shop(source).packageName), Step.TapLabel(EMART_TAB),
+            Step.WaitFor(EMART_LIST), Step.FindRow(previousMonth = EMART_PREVIOUS),
+            Step.WaitFor(EMART_DETAIL), Step.ReadDetail(EMART_END))
         "naverpay" -> listOf(Step.Launch(StoreMatcher.shop(source).packageName), Step.TapLabel(NAVER_TAB),
-            Step.TapLabel(NAVER_LIST), Step.VerifyOrderList, Step.FindRow(maxScrolls = 5),
+            Step.TapLabel(NAVER_LIST), Step.VerifyOrderList, Step.FindRow(maxScrolls = ORDER_SCROLLS),
             Step.WaitFor(ORDER_DETAIL), Step.ReadDetail("결제정보"))
         "11st" -> listOf(Step.Launch(StoreMatcher.shop(source).packageName), Step.TapLabel(ELEVEN_TAB),
-            Step.WaitFor(ELEVEN_MY), Step.TapLabel(ELEVEN_LIST), Step.VerifyOrderList, Step.FindRow(maxScrolls = 5),
+            Step.WaitFor(ELEVEN_MY), Step.TapLabel(ELEVEN_LIST), Step.VerifyOrderList, Step.FindRow(maxScrolls = ORDER_SCROLLS),
             Step.WaitFor(ORDER_DETAIL), Step.ReadDetail("최종 결제금액"))
         "baemin" -> listOf(Step.Launch(StoreMatcher.shop(source).packageName), Step.TapLabel(BAEMIN_TAB),
             Step.WaitFor(BAEMIN_LIST), Step.FindRow(maxScrolls = 3), Step.WaitFor(BAEMIN_DETAIL), Step.ReadDetail(BAEMIN_END))
         "coupangeats" -> listOf(Step.Launch(StoreMatcher.shop(source).packageName), Step.TapLabel(COUPANGEATS_TAB),
             Step.WaitFor(COUPANGEATS_LIST), Step.FindRow(maxScrolls = 3), Step.WaitFor(COUPANGEATS_DETAIL), Step.ReadDetail(COUPANGEATS_END))
         "coupang" -> listOf(Step.Launch(StoreMatcher.shop(source).packageName), Step.TapLabel(COUPANG_TAB),
-            Step.TapLabel(ORDER_LIST), Step.VerifyOrderList, Step.FindRow(maxScrolls = 5), Step.OpenCoupangDetail,
+            Step.TapLabel(ORDER_LIST), Step.VerifyOrderList, Step.FindRow(maxScrolls = ORDER_SCROLLS), Step.OpenCoupangDetail,
             Step.WaitFor(ORDER_DETAIL), Step.ReadDetail(COUPANG_END))
         "gmarket" -> listOf(Step.Launch(StoreMatcher.shop(source).packageName), Step.TapLabel(GMARKET_TAB),
-            Step.TapLabel(ORDER_LIST), Step.VerifyOrderList, Step.FindRow(maxScrolls = 5),
+            Step.TapLabel(ORDER_LIST), Step.VerifyOrderList, Step.FindRow(maxScrolls = ORDER_SCROLLS),
             Step.WaitFor(ORDER_DETAIL), Step.ReadDetail(GMARKET_END))
         else -> emptyList()
     }
+    /** Delivery apps: an early tab tap can be ignored. While the tab is still there and its page is not, tap it again. */
+    fun repeatTab(root: ScreenNode, steps: List<Step>, index: Int): Int? {
+        val tab = steps.getOrNull(index - 1) as? Step.TapLabel ?: return null
+        val page = steps.getOrNull(index) as? Step.WaitFor ?: return null
+        if (root.texts().any { it.contains(page.text) } || SafeTap.labelTarget(root, tab.label) == null) return null
+        return index - 1
+    }
     fun parser(source: String): ReceiptParser? = when (source) {
         "lottemart" -> LotteMartParser()
+        "emart" -> EmartParser()
         "naverpay" -> NaverPayParser()
         "11st" -> ElevenStParser()
         "baemin" -> BaeminParser()

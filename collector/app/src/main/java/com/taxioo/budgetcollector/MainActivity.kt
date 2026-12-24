@@ -60,7 +60,7 @@ class MainActivity : Activity() {
             text = value; setOnClickListener { action() }; content.addView(this)
         }
         text("구매 내역 수집기")
-        text("집에 둔 수집 폰이 영수증·주문 화면 글자를 읽고 장부에 품목을 붙여요. 쇼핑 앱 로그인은 직접 해 주세요.")
+        text("집에 둔 수집 폰이 영수증·주문 화면 글자를 읽고 장부에 품목을 붙여요. 지원하는 쇼핑몰에서는 상품 사진 부분만 잘라 함께 보내요. 쇼핑 앱 로그인은 직접 해 주세요.")
         connectionStatus = text("")
         code = EditText(this).apply {
             hint = "수집 폰 연결 코드 붙여넣기"

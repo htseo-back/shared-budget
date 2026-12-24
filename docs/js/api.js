@@ -8,7 +8,12 @@ const RECEIPT_COLUMNS = 'transaction_id,source,store_label,purchased_at,items_to
 const ITEM_COLUMNS = 'transaction_id,line_no,kind,name,unit_price,quantity,amount,applies_to';
 const PAGE_SIZE = 500;
 const RECEIPT_BATCH_SIZE = 100;
+const PHOTO_BATCH_SIZE = 20;
 let channelNumber = 0;
+
+function missingPhotoSchema(error) {
+  return ['42703', '42P01', 'PGRST204', 'PGRST205'].includes(error.cause?.code);
+}
 
 function koreanError(error, fallback) {
   const code = error?.code;
@@ -63,7 +68,7 @@ const receiptFromRow = (row) => ({
   transactionId: row.transaction_id, source: row.source, storeLabel: row.store_label,
   purchasedAt: row.purchased_at, itemsTotal: row.items_total, discountTotal: row.discount_total,
   deliveryFee: row.delivery_fee, adjustTotal: row.adjust_total, paidAmount: row.paid_amount,
-  createdAt: row.created_at, lines: [],
+  createdAt: row.created_at, photoCount: row.photo_count ?? 0, lines: [],
 });
 const itemFromRow = (row) => ({
   lineNo: row.line_no, kind: row.kind, name: row.name, unitPrice: row.unit_price,
@@ -79,6 +84,8 @@ function connectionCode(url, key, token) {
 export function createApi({ url, key, client }) {
   let resolvedClient = client;
   let clientPromise;
+  let hasPhotoCount = true;
+  let hasPhotoTable = true;
   function getClient() {
     if (resolvedClient) return Promise.resolve(resolvedClient);
     // 주입한 가짜 클라이언트로 시험할 때는 CDN이나 브라우저 저장소에 접근하지 않습니다.
@@ -108,6 +115,21 @@ export function createApi({ url, key, client }) {
       return result.data;
     } catch (error) {
       throw koreanError(error, message);
+    }
+  }
+
+  async function readReceiptRows(ids) {
+    const read = (columns) => request((c) => c.from('purchase_receipts').select(columns)
+      .in('transaction_id', ids).is('dismissed_at', null)
+      .order('transaction_id', { ascending: true }).range(0, RECEIPT_BATCH_SIZE - 1), '구매 품목을 불러오지 못했습니다.');
+    if (!hasPhotoCount) return read(RECEIPT_COLUMNS);
+    try {
+      return await read(`${RECEIPT_COLUMNS},photo_count`);
+    } catch (error) {
+      if (!missingPhotoSchema(error)) throw error;
+      // 사진 열이 없는 장부에서는 이 화면이 열린 동안 기존 열만 요청합니다.
+      hasPhotoCount = false;
+      return read(RECEIPT_COLUMNS);
     }
   }
 
@@ -223,9 +245,7 @@ export function createApi({ url, key, client }) {
       // 긴 URL과 응답 한도를 피하고, 품목이 많은 달에도 모든 줄을 읽습니다.
       for (let offset = 0; offset < ids.length; offset += RECEIPT_BATCH_SIZE) {
         const batch = ids.slice(offset, offset + RECEIPT_BATCH_SIZE);
-        const rows = await request((c) => c.from('purchase_receipts').select(RECEIPT_COLUMNS)
-          .in('transaction_id', batch).is('dismissed_at', null)
-          .order('transaction_id', { ascending: true }).range(0, RECEIPT_BATCH_SIZE - 1), '구매 품목을 불러오지 못했습니다.');
+        const rows = await readReceiptRows(batch);
         for (const row of rows) receipts[row.transaction_id] = receiptFromRow(row);
         if (!rows.length) continue;
         const receiptIds = rows.map((row) => row.transaction_id);
@@ -239,6 +259,34 @@ export function createApi({ url, key, client }) {
         }
       }
       return receipts;
+    },
+    async listPurchasePhotos(transactionIds) {
+      if (!hasPhotoTable) return {};
+      const ids = [...new Set(transactionIds)];
+      const photos = {};
+      for (let offset = 0; offset < ids.length; offset += PHOTO_BATCH_SIZE) {
+        const batch = ids.slice(offset, offset + PHOTO_BATCH_SIZE);
+        for (let from = 0; ; from += PAGE_SIZE) {
+          let rows;
+          try {
+            rows = await request((c) => c.from('purchase_photos').select('transaction_id,line_no,image')
+              .in('transaction_id', batch)
+              .order('transaction_id', { ascending: true }).order('line_no', { ascending: true })
+              .range(from, from + PAGE_SIZE - 1), '상품 사진을 불러오지 못했습니다.');
+          } catch (error) {
+            if (!missingPhotoSchema(error)) throw error;
+            hasPhotoTable = false;
+            return {};
+          }
+          for (const row of rows) {
+            if (typeof row.image !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(row.image)) continue;
+            photos[row.transaction_id] ??= {};
+            photos[row.transaction_id][row.line_no] = `data:image/jpeg;base64,${row.image}`;
+          }
+          if (rows.length < PAGE_SIZE) break;
+        }
+      }
+      return photos;
     },
     async dismissPurchaseReceipt(transactionId) {
       await request((c) => c.from('purchase_receipts').update({ dismissed_at: new Date().toISOString() })

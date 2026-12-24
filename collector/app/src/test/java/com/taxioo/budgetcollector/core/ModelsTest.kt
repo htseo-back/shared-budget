@@ -35,10 +35,10 @@ class ModelsTest {
             "(주)우아한형제들" to "baemin", "배달의민족" to "baemin", "배민페이" to "baemin", "BAEMIN" to "baemin", "Woowa" to "baemin")
         for ((name, expected) in examples) assertTrue("merchant routing", StoreMatcher.storeOf(name) == expected)
         assertNull(StoreMatcher.storeOf("모르는 가게"))
-        assertEquals(setOf("lottemart", "naverpay", "baemin", "coupangeats", "coupang", "gmarket", "11st"),
+        assertEquals(setOf("lottemart", "emart", "naverpay", "baemin", "coupangeats", "coupang", "gmarket", "11st"),
             StoreMatcher.stores.filter { it.supported }.map { it.id }.toSet())
-        assertTrue("eight unique packages", StoreMatcher.stores.map { it.packageName }.distinct().size == 8)
-        assertEquals(listOf("lottemart", "coupang", "naverpay", "11st", "gmarket", "auction", "baemin", "coupangeats"),
+        assertTrue("nine unique packages", StoreMatcher.stores.map { it.packageName }.distinct().size == 9)
+        assertEquals(listOf("lottemart", "emart", "coupang", "naverpay", "11st", "gmarket", "auction", "baemin", "coupangeats"),
             StoreMatcher.stores.map { it.id })
         assertEquals(Shop("baemin", "배달의민족", "com.sampleapp", true), StoreMatcher.shop("baemin"))
         assertEquals(Shop("coupangeats", "쿠팡이츠", "com.coupang.mobile.eats", true), StoreMatcher.shop("coupangeats"))
@@ -103,7 +103,7 @@ class ModelsTest {
             assertFalse(PaymentMatcher.matches(r, payment.copy(paidAt = payment.paidAt.plusDays(1))))
             assertFalse(PaymentMatcher.matches(r, payment.copy(amount = payment.amount + 1)))
         }
-        for (source in listOf("lottemart", "naverpay", "baemin", "coupangeats")) {
+        for (source in listOf("lottemart", "emart", "naverpay", "baemin", "coupangeats")) {
             val r = Fixtures.receipt(source)
             for (minutes in listOf(-60L, 60L)) {
                 val payment = Payment("test", r.paidAmount, r.storeLabel, r.purchasedAt.plusMinutes(minutes))

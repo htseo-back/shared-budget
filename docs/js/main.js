@@ -55,8 +55,11 @@ export function createApp({
   let authTimer;
   let revision = 0;
   let reloadPromise;
+  const photoCache = new Map();
 
   function stopRealtime() {
+    // 로그아웃, 계정 전환, 명단에서 빠진 경우에는 사진과 진행 중인 요청도 잊습니다.
+    photoCache.clear();
     unsubscribeRealtime?.();
     unsubscribeRealtime = undefined;
     realtimeUserId = null;
@@ -82,6 +85,44 @@ export function createApp({
       if (error) ui.toast(userError(error).message, 'error');
       else refreshInBackground();
     });
+  }
+
+  function receiptsWithPhotos(receipts) {
+    const result = {};
+    for (const [id, receipt] of Object.entries(receipts)) {
+      const photos = photoCache.get(id)?.photos;
+      const lines = receipt.lines.map((line) => ({ ...line, photo: photos?.[line.lineNo] ?? null }));
+      result[id] = { ...receipt, lines };
+    }
+    return result;
+  }
+
+  async function loadPhotos(receipts, isLatest) {
+    const ids = Object.keys(receipts).filter((id) => receipts[id].photoCount > 0 && !photoCache.get(id)?.photos);
+    if (!ids.length) return;
+    // 사진이 오기 전에 실시간 갱신이 겹쳐도 같은 결제는 한 번만 읽습니다.
+    const missing = ids.filter((id) => !photoCache.has(id));
+    if (missing.length) {
+      const request = Promise.resolve().then(() => api.listPurchasePhotos(missing));
+      for (const id of missing) photoCache.set(id, { count: receipts[id].photoCount, request });
+    }
+    const results = await Promise.allSettled(ids.map((id) => photoCache.get(id).request));
+    if (!isLatest()) return;
+    let changed = false;
+    for (const [index, result] of results.entries()) {
+      const id = ids[index];
+      if (result.status === 'rejected') {
+        photoCache.delete(id); // 품목은 그대로 두고 다음 갱신 때 다시 시도합니다.
+        continue;
+      }
+      const photos = result.value?.[id] ?? {};
+      photoCache.set(id, { count: receipts[id].photoCount, photos });
+      if (Object.keys(photos).length) changed = true;
+    }
+    if (changed) {
+      lastView = { ...lastView, receipts: receiptsWithPhotos(receipts) };
+      ui.render(lastView);
+    }
   }
 
   async function readView(ticket) {
@@ -137,12 +178,21 @@ export function createApp({
     }
     if (!isLatest()) return;
     members = nextMembers;
+    // 이미 받은 사진은 달을 오가도 쓰지만 이전 기간에 시작한 요청은 이어받지 않습니다.
+    const periodChanged = lastView?.period.start !== period.start;
+    for (const [id, cached] of photoCache) {
+      const receipt = receipts[id];
+      if ((cached.request && (periodChanged || !receipt)) || (receipt && receipt.photoCount !== cached.count)) {
+        photoCache.delete(id);
+      }
+    }
     lastView = {
       me, members, period, summary: summarize(transactions, settings, members, period, transfers),
-      transactions, transfers, settings, devices, receipts, pendingReview: pendingReviewFor(devices),
+      transactions, transfers, settings, devices, receipts: receiptsWithPhotos(receipts), pendingReview: pendingReviewFor(devices),
     };
     ui.render(lastView);
     if (receiptError) ui.toast(userError(receiptError).message, 'error');
+    void loadPhotos(receipts, isLatest);
   }
 
   function refresh() {
@@ -341,6 +391,7 @@ export function createApp({
     if (phoneTarget.sharedBudgetPhone === phone) delete phoneTarget.sharedBudgetPhone;
     clearTimeout(authTimer);
     stopRealtime();
+    lastView = null;
     unsubscribeAuth?.();
     appDocument?.removeEventListener('visibilitychange', onVisible);
   }

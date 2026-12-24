@@ -1,0 +1,147 @@
+{
+ "package": "com.lottemart.lmscp",
+ "note": "모든 상품, 매장, 결제와 식별 정보는 지어낸 시험용 값입니다.",
+ "root": {
+  "cls": "WebView",
+  "b": [
+   0,
+   100,
+   850,
+   1500
+  ],
+  "scrollable": true,
+  "children": [
+   {
+    "cls": "View",
+    "id": "receiptOfflineDetailPopup",
+    "children": [
+     {
+      "cls": "TextView",
+      "text": "스마트영수증 결제"
+     },
+     {
+      "cls": "Button",
+      "desc": "닫기",
+      "clickable": true
+     },
+     {
+      "cls": "TextView",
+      "text": "롯데쇼핑(주) 롯데마트 은하가상점"
+     },
+     {
+      "cls": "TextView",
+      "text": "[등록] 2032-03-16 19:10 ♣POS: 0000-0000"
+     },
+     {
+      "cls": "TextView",
+      "text": "001 *가상 봉투 (예시구)"
+     },
+     {
+      "cls": "TextView",
+      "text": "*8800000000017        520   1       520"
+     },
+     {
+      "cls": "TextView",
+      "text": "004 *가상 닭다리살"
+     },
+     {
+      "cls": "TextView",
+      "text": "01099 00000 00000 00000 00000 00000"
+     },
+     {
+      "cls": "TextView",
+      "text": "00099 001"
+     },
+     {
+      "cls": "TextView",
+      "text": "*[중량] 640g       13,235   1    13,235"
+     },
+     {
+      "cls": "TextView",
+      "text": "[L_할인] 40%                     -5,294"
+     },
+     {
+      "cls": "TextView",
+      "text": "011 가상 닭다리살 구이"
+     },
+     {
+      "cls": "TextView",
+      "text": "01088 00000 00000 00000 00000 018"
+     },
+     {
+      "cls": "TextView",
+      "text": "11,230   1    11,230"
+     },
+     {
+      "cls": "TextView",
+      "text": "[할인쿠폰] 40%                   -4,492"
+     },
+     {
+      "cls": "TextView",
+      "text": "012 *가상 딸기"
+     },
+     {
+      "cls": "TextView",
+      "text": "*01088 00000 00000 00000 00000 019"
+     },
+     {
+      "cls": "TextView",
+      "text": "16,780   1    16,780"
+     },
+     {
+      "cls": "TextView",
+      "text": "합    계                 41,765"
+     },
+     {
+      "cls": "TextView",
+      "text": "자사할인                  9,786"
+     },
+     {
+      "cls": "TextView",
+      "text": "결제금액                 31,970"
+     },
+     {
+      "cls": "TextView",
+      "text": "--------------할인 상세내역-------------"
+     },
+     {
+      "cls": "TextView",
+      "text": "에누리                            -9,786"
+     },
+     {
+      "cls": "TextView",
+      "text": "단수할인                              -9"
+     },
+     {
+      "cls": "TextView",
+      "text": "----------------------------------------"
+     },
+     {
+      "cls": "TextView",
+      "text": "0003 가상카드     ****  00000000"
+     },
+     {
+      "cls": "TextView",
+      "text": "청구액(일시) CARD-RF             31,970"
+     },
+     {
+      "cls": "TextView",
+      "text": "가상회원님 L.POINT"
+     },
+     {
+      "cls": "TextView",
+      "text": "00000000000000000000000038"
+     },
+     {
+      "cls": "TextView",
+      "text": "주차확인증"
+     },
+     {
+      "cls": "TextView",
+      "text": "00000000000000000000000039"
+     }
+    ]
+   }
+  ]
+ }
+}

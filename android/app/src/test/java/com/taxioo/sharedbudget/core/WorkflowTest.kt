@@ -260,6 +260,66 @@ class WorkflowTest {
         assertEquals("user", item(manual).getString("by"))
     }
 
+    @Test fun resetWithdrawsSentAndUncertainPaymentsBeforeResendingRestoredGroceries() {
+        s = Store(file) { date.atTime(21, 0) }
+        s.setConnection(code())
+        val t = Transport().apply {
+            workResponse = LedgerResponse(200, days = listOf(WorkDay(date, "remote", date.atTime(9, 0), date.atTime(18, 0))))
+        }
+        s.syncWorkDaysAt(t, date.atTime(20, 0).atZone(SharedRules.SEOUL))
+        s.updateRules(obj("grocery" to JSONArray(listOf("가상 장터"))))
+        val grocery = ingest("가상 장터")
+        val sent = ingest("가상 식당", "12:01")
+        choose(sent, "shared")
+        s.send(t)
+        choose(grocery, "personal")
+        s.send(t)
+        assertFalse(item(grocery).getBoolean("sent"))
+        assertTrue(item(sent).getBoolean("sent"))
+        val uncertain = ingest("다른 가게", "12:02")
+        choose(uncertain, "shared")
+        t.loseSendResponse = true
+        s.send(t)
+        assertFalse(item(uncertain).getBoolean("sent"))
+        assertTrue(external(uncertain) in t.remote)
+
+        s.resetChoices()
+        s = Store(file)
+        assertEquals("off", s.rules(date).getJSONObject("work_today").getString("source"))
+        assertEquals("review", item(sent).getString("share"))
+        assertTrue(item(sent).getBoolean("sent"))
+        t.loseSendResponse = false
+        t.events.clear()
+        s.send(t)
+        assertEquals(listOf("withdraw:${external(sent)}", "withdraw:${external(uncertain)}", "send:${external(grocery)}"), t.events)
+        assertFalse(item(sent).getBoolean("sent"))
+        assertTrue(item(grocery).getBoolean("sent"))
+        assertEquals(setOf(external(grocery)), t.remote.keys)
+        assertEquals(0, s.status(JSONObject()).getInt("pending"))
+    }
+
+    @Test fun resetKeepsFailedWithdrawalAheadOfResendAcrossRestart() {
+        s.updateRules(obj("grocery" to JSONArray(listOf("가상 장터"))))
+        val tx = ingest("가상 장터")
+        s.setConnection(code())
+        val t = Transport()
+        s.send(t)
+        choose(tx, "personal")
+        t.withdrawResponse = LedgerResponse(503)
+        s.send(t)
+        s.resetChoices()
+        s = Store(file)
+        val key = external(tx)
+        t.events.clear()
+        s.send(t)
+        assertEquals(listOf("withdraw:$key"), t.events)
+        t.withdrawResponse = null
+        s.send(t)
+        assertEquals(listOf("withdraw:$key", "withdraw:$key", "send:$key"), t.events)
+        assertTrue(item(tx).getBoolean("sent"))
+        assertEquals(0, s.status(JSONObject()).getInt("pending"))
+    }
+
     @Test fun sentPaymentBecomesPersonalThenWithdrawsBeforeSendingAgainAfterRestart() {
         val tx = ingest("롯데마트")
         s.setConnection(code())

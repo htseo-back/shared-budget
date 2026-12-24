@@ -35,12 +35,12 @@ psql_cmd=("$pg_bin/psql" -X -h 127.0.0.1 -p 55439 -U postgres -d postgres -v ON_
 insert into public.purchase_receipts (transaction_id, device_id, source, store_label, purchased_at,
   items_total, discount_total, delivery_fee, adjust_total, paid_amount, receipt_key, dismissed_at)
 values ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001',
-  'lottemart', '롯데마트 테스트점', '2026-01-10T18:30:00+09:00', 94960, 23667, 0, -3, 71290,
+  'lottemart', '롯데마트 테스트점', '2026-01-10T18:30:00+09:00', 90480, 21994, 0, -6, 68480,
   repeat('e', 64), '2026-01-10T19:00:00+09:00');
 insert into public.purchase_items (transaction_id, line_no, kind, name, amount, applies_to) values
-  ('20000000-0000-0000-0000-000000000001', 1, 'item', '테스트 품목 합계', 94960, null),
-  ('20000000-0000-0000-0000-000000000001', 2, 'discount', '테스트 할인 합계', -23667, 1),
-  ('20000000-0000-0000-0000-000000000001', 3, 'adjust', '단수할인', -3, null);
+  ('20000000-0000-0000-0000-000000000001', 1, 'item', '테스트 품목 합계', 90480, null),
+  ('20000000-0000-0000-0000-000000000001', 2, 'discount', '테스트 할인 합계', -21994, 1),
+  ('20000000-0000-0000-0000-000000000001', 3, 'adjust', '단수할인', -6, null);
 select public.add_member('two@example.invalid', '둘');
 insert into public.transfers (id, sent_on, amount, from_member, to_member, memo, created_by, created_at)
 values ('50000000-0000-0000-0000-000000000001', '2026-01-10', 250000,
@@ -52,6 +52,8 @@ values ('2000-01-01', 'none', '[{"all_day":true}]', '2000-01-02T09:00:00+09:00',
 -- 이전에 열 단위 권한이 있었더라도 재실행하면 회수해야 합니다.
 grant select (leaves), update (start_at) on public.work_days to anon, authenticated;
 grant update (memo) on public.transfers to authenticated;
+-- 사진 기능이 없던 장부에 열을 추가하는 과정도 시험합니다.
+alter table public.purchase_receipts drop column photo_count;
 SQL
 "${psql_cmd[@]}" -f "$repo_dir/supabase/schema.sql"
 "${psql_cmd[@]}" -f "$repo_dir/tests/schema-check.sql"

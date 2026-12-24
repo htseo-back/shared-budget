@@ -19,3 +19,21 @@ internal object LedgerAddress {
             path.split('/').none { it == ".." || it == "." }
     }
 }
+
+/** 품목 창의 "쿠팡에서 찾기" 링크. 이 쇼핑몰들의 검색 주소만 휴대폰의 브라우저나 쇼핑 앱으로 넘긴다. */
+internal object ShopSearchAddress {
+    private val pages = mapOf(
+        "m.coupang.com" to "/nm/search",
+        "m.search.naver.com" to "/search.naver",
+        "search.11st.co.kr" to "/MW/search",
+        "m.gmarket.co.kr" to "/n/search",
+        "m.auction.co.kr" to "/n/search",
+    )
+
+    fun allows(address: String?): Boolean {
+        if (address == null) return false
+        val uri = try { URI(address) } catch (_: URISyntaxException) { return false }
+        return uri.scheme.equals("https", true) && uri.rawAuthority != null &&
+            pages[uri.rawAuthority.lowercase()] == uri.rawPath
+    }
+}

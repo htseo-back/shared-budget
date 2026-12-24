@@ -200,8 +200,8 @@ class FlexNavigationTest {
         assertTrue(Recipes.forStore("flex").isEmpty())
         assertNull(Recipes.parser("flex"))
         assertNull(StoreMatcher.storeOf("flex"))
-        assertEquals(8, StoreMatcher.stores.size)
-        assertEquals(9, CollectorSources.all.size)
+        assertEquals(9, StoreMatcher.stores.size)
+        assertEquals(10, CollectorSources.all.size)
         try { Step.ReadFlexPeriod(9); fail("unbounded flex scrolls") } catch (_: IllegalArgumentException) { }
         val root = Fixtures.load("flex-period")
         val list = FlexNavigation.workList(root)!!

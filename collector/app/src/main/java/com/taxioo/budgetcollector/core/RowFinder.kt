@@ -7,6 +7,27 @@ import java.time.OffsetDateTime
 
 class RowMatch(val row: ScreenNode, val target: ScreenNode, val purchasedAt: OffsetDateTime)
 
+/** In-memory evidence across scrolling, retries and the final re-read. Never retain bounds or log labels. */
+internal class CandidateGuard {
+    enum class State { NEED_MORE, READY, CHANGED }
+    private var seen: List<List<String>>? = null
+    private var complete = false
+    val started get() = seen != null
+
+    fun check(rows: List<List<ScreenNode>>, startKnown: Boolean, endKnown: Boolean): State {
+        val keys = rows.map { row -> row.flatMap { listOf(it.viewId.orEmpty(), it.cls, it.label) } }
+        val old = seen
+        if (keys.isEmpty() || old == null && !startKnown ||
+            old != null && (keys.take(old.size) != old || complete && old != keys)) return State.CHANGED
+        seen = keys
+        if (complete || endKnown) {
+            complete = true
+            return State.READY
+        }
+        return State.NEED_MORE
+    }
+}
+
 /** All date headers count, including collapsed orders and nodes clipped by a WebView. */
 internal class DatedOrders(private val root: ScreenNode, private val source: String, private val cards: List<Card>,
                            private val endMarker: Boolean = false) {
@@ -16,6 +37,23 @@ internal class DatedOrders(private val root: ScreenNode, private val source: Str
     val empty get() = cards.isEmpty()
 
     fun contains(day: LocalDate) = cards.any { it.day == day }
+    fun checkDay(payment: Payment, guard: CandidateGuard, atStart: Boolean, atEnd: Boolean): CandidateGuard.State {
+        val day = payment.paidAt.atZoneSameInstant(SEOUL).toLocalDate()
+        return guard.check(cards.filter { it.day == day }.map(::ownNodes),
+            atStart || cards.any { it.day?.isAfter(day) == true },
+            atEnd || cards.any { it.day?.isBefore(day) == true })
+    }
+    /** The last loaded card also holds the page's footer, which changes when older orders are appended. */
+    private fun ownNodes(card: Card): List<ScreenNode> {
+        val end = card.nodes.indexOfLast {
+            when (source) {
+                "coupang" -> it.cls.endsWith("Button") && it.label == Recipes.COUPANG_MANAGE
+                "11st" -> it.detailLink(Recipes.ELEVEN_DETAIL)
+                else -> it.clickable && it.label == Recipes.ORDER_DETAIL
+            }
+        }
+        return if (end < 0) card.nodes else card.nodes.take(end + 1)
+    }
     fun confirmsMissing(day: LocalDate, atEnd: Boolean): Boolean = !contains(day) &&
         (atEnd || endMarker || cards.lastOrNull()?.day?.isBefore(day) == true) && cards.all { card ->
             // Even collapsed Coupang orders expose the menu beside their date.
@@ -67,13 +105,16 @@ internal class DatedOrders(private val root: ScreenNode, private val source: Str
     }
 
     /** A null payment is the explicit, local-only navigation test. Newest first, including ties. */
-    fun select(payment: Payment?): RowMatch? {
+    fun select(payment: Payment?, attemptCount: Int = 0): RowMatch? {
         if (empty || payment != null && payment.amount <= 0) return null
         if (source == "naverpay") return naverOrder(payment)
         val card = if (payment == null) cards.first() else {
             val day = payment.paidAt.atZoneSameInstant(SEOUL).toLocalDate()
             val sameDay = cards.filter { it.day == day }
-            if (sameDay.size > 1 && source in setOf("gmarket", "11st")) {
+            if (isDateOnlyShop(source) && sameDay.isNotEmpty()) {
+                // The list's product prices do not prove the card amount. Only the detail can do that.
+                sameDay[attemptCount.coerceAtLeast(0) % sameDay.size]
+            } else if (sameDay.size > 1 && source == "11st") {
                 sameDay.filter { (netAmount(it) ?: return null) == payment.amount.toLong() }.singleOrNull()
             } else sameDay.singleOrNull()
         } ?: return null
@@ -199,7 +240,7 @@ object RowFinder {
         source == "coupangeats" -> eatsTime(text)
         else -> lotteTime(text)
     }
-    private fun lotteTime(text: String): OffsetDateTime? = try {
+    internal fun lotteTime(text: String): OffsetDateTime? = try {
         val m = lotteDate.matchEntire(text.trim())
         if (m == null) null else {
             val parts = m.groupValues.drop(1).map(String::toInt)
@@ -207,38 +248,14 @@ object RowFinder {
             date.atZone(SEOUL).toOffsetDateTime()
         }
     } catch (_: Exception) { null }
-    fun find(root: ScreenNode, source: String, payment: Payment): RowMatch? {
-        if (isDateOnlyShop(source)) return orders(root, source)?.select(payment)
+    fun find(root: ScreenNode, source: String, payment: Payment, attemptCount: Int = 0): RowMatch? {
+        if (isDateOnlyShop(source)) return orders(root, source)?.select(payment, attemptCount)
         if (source == "naverpay" || source == "11st") return orders(root, source)?.select(payment)?.takeIf {
             ShopNavigation.rowVisible(root, source, it.target) && SafeTap.coordinateAllowed(it.target, it.row, root)
         }
         if (source == "baemin") return baemin(root, payment)
         if (source == "coupangeats") return coupangEats(root, payment)
-        fun matching(node: ScreenNode): OffsetDateTime? {
-            val texts = node.parserTexts()
-            val hasAmount = texts.any { it.replace(",", "").replace(" ", "") == "${payment.amount}원" }
-            if (!hasAmount) return null
-            // 시간 범위 밖의 구매도 세어 여러 구매가 담긴 컨테이너를 제외한다.
-            val rowTime = texts.mapNotNull { time(it, source, payment) }.singleOrNull() ?: return null
-            return rowTime.takeIf {
-                Duration.between(it, payment.paidAt).abs() <= Duration.ofMinutes(60)
-            }
-        }
-        val candidates = root.nodes().mapNotNull { node -> matching(node)?.let { node to it } }
-            .filter { (node, _) -> node.children.none { matching(it) != null } }
-        // Ambiguous same-amount purchases are left for another attempt, never guessed.
-        if (candidates.size != 1) return null
-        val (row, rowTime) = candidates.single()
-        if (row.clickable && SafeTap.allowed(row, root)) return RowMatch(row, row, rowTime)
-        val target = row.nodes().firstOrNull { node ->
-            val label = node.label
-            label.isNotBlank() && node.children.isEmpty() && label.any { it.isLetter() } &&
-                !Regex("^-?[0-9,]+\\s*원$").matches(label) && time(label, source, payment) == null &&
-                label !in setOf("결제", "배송중", "배송완료", "내일배송") &&
-                !label.contains("도착") && SafeTap.allowed(node, root) &&
-                (node.bounds == null || SafeTap.coordinateAllowed(node, row, if (root.bounds == null) row else root))
-        } ?: return null
-        return RowMatch(row, target, rowTime)
+        return if (isMart(source)) MartNavigation.select(root, source, payment, attemptCount) else null
     }
 
     private fun baemin(root: ScreenNode, payment: Payment): RowMatch? {

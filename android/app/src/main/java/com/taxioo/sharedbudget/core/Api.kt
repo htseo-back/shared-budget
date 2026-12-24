@@ -18,7 +18,8 @@ class Api(
         return try {
             val input = if (body.isNullOrBlank()) JSONObject() else parseObject(body)
             val path = url.substringBefore('?')
-            if (method == "GET" || method == "DELETE" || path == "/api/evening" || path == "/api/retry") {
+            if (method == "GET" || method == "DELETE" || path == "/api/evening" || path == "/api/retry" ||
+                (method == "POST" && path == "/api/payments/reset")) {
                 if (input.length() != 0) throw InputError("요청 형식을 확인해 주세요.")
             }
             val result = dispatch(method, path, url.substringAfter('?', ""), input)
@@ -68,6 +69,21 @@ class Api(
                 val days = if (raw == null) 45 else raw.substringAfter('=', "").toIntOrNull()
                     ?: throw InputError("조회할 일수를 숫자로 입력해 주세요.")
                 store.payments(days)
+            }
+            "POST /api/payments/reset" -> store.resetChoices()
+            "POST /api/payments/undo" -> {
+                if (data.keys().asSequence().any { it != "id" && it != "forget" }) {
+                    throw InputError("요청 형식을 확인해 주세요.")
+                }
+                val id = when (val value = data.opt("id")) {
+                    is Int -> value.toLong()
+                    is Long -> value
+                    else -> null
+                }?.takeIf { it > 0 } ?: throw InputError("결제 번호를 확인해 주세요.")
+                if (data.has("forget") && data.opt("forget") !is Boolean) {
+                    throw InputError("가게를 잊을지 골라 주세요.")
+                }
+                store.undoChoice(id, data.optBoolean("forget"))
             }
             "GET /api/rules" -> {
                 refreshWork(false, null)

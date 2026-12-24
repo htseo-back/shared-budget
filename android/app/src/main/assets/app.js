@@ -16,8 +16,8 @@ const WHY = {
   personal_card_delivery: '개인 카드로 낸 배달이에요. 함께 먹었으면 공동으로 골라 주세요.',
   cancel_follow: '취소된 결제예요. 원래 결제와 같게 골라 주세요.',
 };
-// 기억하면 안 되는 결제: 같은 결제대행 이름으로 여러 가게가 오는 온라인 쇼핑, 개인 카드 배달, 취소
-const NO_REMEMBER = new Set(['online', 'personal_card_delivery', 'cancel_follow']);
+// 가게를 기억하면 다음부터 달라지는 결제만. 장보기·배달 같은 규칙은 기억보다 먼저 보고, 온라인 쇼핑은 같은 이름으로 여러 가게가 온다
+const CAN_REMEMBER = new Set(['unknown', 'work', 'cvs_small', 'memory']);
 const ORDER = [
   ['등록하지 않은 카드', '보지 않음'], ['개인 카드', '개인. 배달만 물어봄'], ['장보기 가게', '공동'], ['쿠팡 와우 멤버십', '공동'],
   ['늘 혼자 쓰는 곳', '개인'], ['배달앱', '공동'], ['기억한 가게', '기억대로'], ['온라인 쇼핑', '물어봄'],
@@ -26,7 +26,7 @@ const ORDER = [
 
 const app = document.getElementById('app');
 const toastBox = document.getElementById('toast');
-const state = { status: {}, cards: { items: [], unknown: [] }, payments: [], rules: {}, sources: [], front: null, remember: true, view: 'shared', busy: '' };
+const state = { status: {}, cards: { items: [], unknown: [] }, payments: [], rules: {}, sources: [], front: null, pick: null, view: 'shared', allChosen: false, busy: '' };
 
 // ---------- 도우미 ----------
 
@@ -122,31 +122,85 @@ const block = (title, ...kids) => h('section', { class: 'block' }, h('h2', {}, t
 // ---------- 결제 나누기 ----------
 
 function decide(item, share, remember) {
-  const said = share === 'shared' ? '공동으로 넣었어요' : '개인으로 뒀어요';
-  const other = share === 'shared' ? 'personal' : 'shared';
-  if (run(() => api('PUT', `/api/payments/${item.id}`, { share, remember })) === null) return;
-  toast(remember ? `${said}. 이 가게는 다음에도 같게 정해요` : said, {
-    button: other === 'shared' ? '공동으로 바꾸기' : '개인으로 바꾸기', onclick: () => decide(item, other, remember),
-  });
+  if (run(() => api('PUT', `/api/payments/${item.id}`, { share, remember })) === null) return false;
+  state.pick = null;
+  const said = share === 'shared' ? '공동으로 정했어요' : '개인으로 정했어요';
+  toast(remember ? `${said}. 이 가게는 다음에도 같게 정해요` : said, { button: '되돌리기', onclick: () => undo(item) });
+  return true;
 }
+
+// 고르기 전으로. 이 결제 때문에 기억한 가게도 함께 잊어야 같은 결과로 다시 정해지지 않는다
+const undo = item => run(() => { api('POST', '/api/payments/undo', { id: item.id, forget: true }); }, '고르기 전으로 되돌렸어요');
 
 // 알림에 가게 이름이 없으면 '카드 결제'로 온다. 가게 이름이 아니라서 기억하지 않는다
 const shop = item => (item.merchant === '카드 결제' ? '' : item.merchant || '');
-const canRemember = item => !NO_REMEMBER.has(item.rule) && !item.cancel && !!shop(item);
+const canRemember = item => CAN_REMEMBER.has(item.rule) && !item.cancel && !!shop(item);
+
+// 고르기와 정하기를 나눈다. 누르기만 해서는 아무것도 바뀌지 않고, 아래 버튼을 눌러야 정해진다
+function chooser(item, now, done) {
+  if (state.pick?.id !== item.id) state.pick = { id: item.id, share: now || '', remember: item.rule === 'memory' };
+  const pick = state.pick;
+  const option = (share, title, text) => h('label', { class: `mode is-${share}` },
+    h('input', { type: 'radio', name: `share-${item.id}`, value: share, checked: pick.share === share, onchange: () => { pick.share = share; draw(); } }),
+    h('span', {}, h('b', {}, title), h('small', {}, text)));
+  const box = h('input', { type: 'checkbox', checked: pick.remember, onchange: () => { pick.remember = box.checked; } });
+  const next = h('span', {});
+  const keep = h('label', { class: 'check' }, box, next);
+  const go = h('button', { class: 'btn primary wide', type: 'button', onclick: () => {
+    if (decide(item, pick.share, canRemember(item) && pick.remember)) done?.();
+  } });
+  const draw = () => {
+    const word = pick.share === 'shared' ? '공동' : '개인';
+    keep.hidden = !pick.share || !canRemember(item);
+    next.textContent = `이 가게는 다음에도 ${word}으로`;
+    go.disabled = !pick.share || pick.share === now;
+    go.textContent = !pick.share ? '위에서 먼저 골라 주세요' : pick.share === now ? `지금 ${word}이에요` : `${word}으로 정하기`;
+  };
+  draw();
+  return h('div', { class: 'chooser' },
+    h('fieldset', { class: 'modes' }, h('legend', {}, '공동생활비로 쓴 돈인가요?'),
+      option('shared', '공동', '장부에 넣어요. 남은 공동생활비에서 빠져요'), option('personal', '개인', '이 폰에만 남고 장부에는 안 가요')),
+    keep, go);
+}
 
 function ticket(item, moved) {
-  const box = h('input', { type: 'checkbox', checked: state.remember, onchange: () => { state.remember = box.checked; } });
-  const pick = share => decide(item, share, canRemember(item) && state.remember);
   return h('section', { class: `ticket${moved ? ' is-next' : ''}`, 'aria-label': '정할 결제' },
     h('div', { class: 'ticket-body' },
       h('p', { class: 'ticket-amount' }, nf.format(item.amount), h('small', {}, item.cancel ? '원 취소' : '원')),
       h('p', { class: 'ticket-shop' }, shop(item) || '가게 이름이 없는 결제'),
       h('p', { class: 'ticket-meta' }, [when(item.paid_at), item.card_name].filter(Boolean).join(', ')),
       WHY[item.rule] ? h('p', { class: 'ticket-why' }, WHY[item.rule]) : null,
-      canRemember(item) ? h('div', { class: 'ticket-foot' }, h('label', { class: 'check' }, box, '이 가게는 다음에도 같게 정하기')) : null),
-    h('div', { class: 'choice' },
-      h('button', { class: 'mine', type: 'button', onclick: () => pick('personal') }, '개인', h('small', {}, '이 폰에만 남아요')),
-      h('button', { class: 'ours', type: 'button', onclick: () => pick('shared') }, '공동', h('small', {}, '장부에 넣어요'))));
+      chooser(item, '')));
+}
+
+function changeSheet(item) {
+  state.pick = null;
+  sheet(shop(item) || '가게 이름이 없는 결제', close => [
+    h('p', { class: 'hint' }, [`${item.cancel ? '취소 ' : ''}${won(item.amount)}`, when(item.paid_at), item.card_name].filter(Boolean).join(', ')),
+    h('p', { class: 'hint' }, item.by === 'user' ? '내가 고른 결제예요.' : `규칙이 정했어요: ${RULE[item.rule] || '기본 규칙'}.`),
+    chooser(item, item.share, close),
+    item.by === 'user' ? h('button', { class: 'link', type: 'button', onclick: () => { close(); undo(item); } }, '고르기 전으로 되돌리기') : null,
+  ], () => { state.pick = null; });
+}
+
+// 잘못 눌러 정한 것을 찾아 되돌리는 곳. 날짜와 상관없이 내가 고른 결제를 모두 보여 준다
+function chosenBlock() {
+  const count = state.status.chosen_count || 0;
+  const shops = state.status.memory_count || 0;
+  if (!count) return null;
+  const rows = state.payments.filter(p => p.by === 'user');
+  const shown = state.allChosen ? rows : rows.slice(0, 4);
+  const reset = () => confirmSheet('내가 고른 것 모두 되돌리기',
+    `내가 고른 결제 ${nf.format(count)}건${shops ? `과 기억한 가게 ${nf.format(shops)}곳` : ''}을 지우고, 규칙이 처음 나눈 상태로 돌아가요. 내가 공동으로 넣었던 결제는 장부에서도 빠져요. 카드와 결제 기록은 그대로예요.`,
+    '모두 되돌리기', () => {
+      const out = run(() => api('POST', '/api/payments/reset'));
+      if (out) toast(`${nf.format(out.payments)}건을 고르기 전으로 되돌렸어요`);
+    });
+  return h('section', { class: 'block' },
+    h('div', { class: 'block-head' }, h('h2', {}, `내가 고른 결제 ${nf.format(count)}건`), h('button', { class: 'btn small danger', type: 'button', onclick: reset }, '모두 되돌리기')),
+    h('ul', { class: 'rows' }, shown.map(p => payRow(p, p.share === 'shared' ? '공동' : '개인',
+      h('button', { class: 'btn small', type: 'button', 'aria-label': `${shop(p) || '이 결제'} 되돌리기`, onclick: () => undo(p) }, '되돌리기')))),
+    rows.length > 4 ? h('button', { class: 'link', type: 'button', onclick: () => { state.allChosen = !state.allChosen; render(); } }, state.allChosen ? '접기' : `나머지 ${rows.length - 4}건 보기`) : null);
 }
 
 function payRow(item, meta, button) {
@@ -169,12 +223,11 @@ function viewPayments() {
   // 이미 정한 결제는 최근 7일만. 정할 결제는 오래돼도 모두 보인다
   const from = new Date(Date.now() + 9 * 3600e3 - 6 * 86400e3).toISOString().slice(0, 10);
   const recent = state.payments.filter(p => p.share === state.view && (p.paid_at || '').slice(0, 10) >= from);
-  const to = state.view === 'shared' ? 'personal' : 'shared';
 
   const top = h('header', { class: 'top' },
     h('h1', {}, review.length ? `정할 결제 ${review.length}건` : '정할 결제가 없어요'),
     h('p', {}, !st.setup_done ? '아직 처음 설정이 끝나지 않았어요. 아래 설정 탭에서 이어서 해 주세요.'
-      : review.length ? '공동만 장부로 보내요.' : '못 정한 결제가 생기면 저녁 9시에 알려 드려요.'));
+      : review.length ? '고른 뒤 정하기를 눌러야 바뀌어요.' : '못 정한 결제가 생기면 저녁 9시에 알려 드려요.'));
 
   const rest = review.filter(p => p !== front);
   const queue = rest.length ? h('ul', { class: 'queue', 'aria-label': '다음 결제' }, rest.map(p => h('li', {},
@@ -190,17 +243,14 @@ function viewPayments() {
   const tab = (key, label) => h('button', { type: 'button', 'aria-pressed': String(state.view === key), onclick: () => { state.view = key; render(); } }, label);
   const decided = h('section', { class: 'block' },
     h('div', { class: 'block-head' }, h('h2', {}, '최근 7일에 정한 결제'), h('button', { class: 'link', type: 'button', onclick: () => { location.hash = '#rules'; } }, '규칙 보기')),
-    h('div', { class: 'switch' }, tab('shared', '공동'), tab('personal', '개인')),
+    h('div', { class: 'tabs' }, tab('shared', '장부에 넣은 것'), tab('personal', '개인으로 둔 것')),
     recent.length
       ? h('ul', { class: 'rows' }, recent.map(p => payRow(p,
         [RULE[p.rule], p.share === 'shared' ? (p.sent ? '장부에 있음' : '보내는 중') : null].filter(Boolean).join(', '),
-        h('button', {
-          class: 'btn small', type: 'button', 'aria-label': `${p.merchant || '이 결제'} ${to === 'shared' ? '공동' : '개인'}으로 바꾸기`,
-          onclick: () => decide(p, to, p.rule === 'memory'),
-        }, to === 'shared' ? '공동으로' : '개인으로'))))
+        h('button', { class: 'btn small', type: 'button', 'aria-label': `${shop(p) || '이 결제'} 바꾸기`, onclick: () => changeSheet(p) }, '바꾸기'))))
       : h('p', { class: 'empty' }, state.view === 'shared' ? '최근 7일에 장부로 보낸 결제가 없어요.' : '최근 7일에 개인으로 둔 결제가 없어요.'));
 
-  return [top, front ? ticket(front, moved) : null, queue, h('div', { class: 'sheet' }, waiting, decided)];
+  return [top, front ? ticket(front, moved) : null, queue, h('div', { class: 'sheet' }, waiting, chosenBlock(), decided)];
 }
 
 // ---------- 카드 ----------
@@ -518,7 +568,7 @@ function refresh() {
   }
 }
 
-window.addEventListener('hashchange', () => { closeSheets(); lastFront = null; refresh(); scrollTo(0, 0); });
+window.addEventListener('hashchange', () => { closeSheets(); lastFront = null; state.pick = null; state.allChosen = false; refresh(); scrollTo(0, 0); });
 window.onAppData = refresh;
 window.onAppResume = refresh;
 window.onTab = () => { closeSheets(); scrollTo({ top: 0, behavior: 'smooth' }); refresh(); };

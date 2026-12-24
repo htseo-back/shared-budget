@@ -16,7 +16,7 @@ private val reversal = Regex("""(?:주문|상품|결제|구매|부분|전체)?(?
 private val naverReversalHeadings = setOf("취소정보", "반품정보", "교환정보", "환불정보")
 /** Gift cards are sent to a phone number, so their private block has its own heading. */
 internal val naverRecipient = setOf("배송지", "수신자정보")
-private val shipmentStates = setOf("구매확정", "배송완료", "배송중", "배송준비중", "상품준비중", "결제완료",
+internal val shipmentStates = setOf("구매확정", "배송완료", "배송중", "배송준비중", "상품준비중", "결제완료",
     "주문완료", "발송완료", "발송준비중", "배송시작", "구매결정")
 
 internal fun ScreenNode.reversedOrder(naver: Boolean = false): Boolean {
@@ -118,14 +118,15 @@ class CoupangParser : ReceiptParser {
         // Recipient Views sit between the receipt button and the first shipment heading.
         fun shipmentHeading(label: String): Boolean {
             val text = compact(label)
-            return text.cancelled() || text in setOf("배송완료", "배송중", "배송준비중", "상품준비중", "결제완료", "주문완료")
+            return text.cancelled() || text in shipmentStates
         }
     }
 
     override fun parse(root: ScreenNode): Receipt? = try { read(root) } catch (_: Exception) { null }
 
     private val price = Regex("($WON_NUMBER)원([1-9]\\d{0,3})개")
-    private val rocket = Regex("^ROCKET(?:_[A-Z]+)*(?:\\s+|$)")
+    private val separatePrice = Regex("($WON_NUMBER)원")
+    private val rocket = Regex("^(?:(?:ROCKET|LOGO)(?:_[A-Z]+)*(?:\\s+|$))+")
     private val cardLabel = Regex(".*카드.*/(?:일시불|[1-9]\\d*개월)")
     private val cash = Regex("(쿠팡캐시|쿠페이머니)(?:사용|결제|사용금액)?")
     private class Product(val name: String, val price: Int, val quantity: Int)
@@ -181,20 +182,28 @@ class CoupangParser : ReceiptParser {
         val end = (start until page.size).firstOrNull { page[it].cls.endsWith("View") &&
             page[it].children.any { child -> child.label == Recipes.COUPANG_END } } ?: return null
         val items = mutableListOf<Product>()
-        for (group in page.subList(start, end)) {
+        val shipments = page.subList(start, end)
+        for (group in shipments) {
             if (group.cls.endsWith("Button")) continue // e.g. the return action is not a return status.
             if (group.label.cancelled()) return null
-            val fields = group.children
+        }
+        // The name and price may be direct siblings of the shipment heading or wrapped in a product View.
+        for (fields in listOf(shipments) + shipments.filterNot { it.cls.endsWith("Button") }.map { it.children }) {
             for ((index, field) in fields.withIndex()) {
                 if (!field.cls.endsWith("TextView")) continue
                 val text = compact(field.label)
                 if (text.cancelled()) return null
-                val match = price.matchEntire(text)?.groupValues
+                val joined = if (separatePrice.matches(text)) {
+                    val count = fields.getOrNull(index + 1)?.takeIf { it.cls.endsWith("TextView") } ?: return null
+                    text + compact(count.label)
+                } else text
+                val match = price.matchEntire(joined)?.groupValues
                 if (match == null) {
-                    if ('원' in text && text.endsWith("개")) return null
+                    if (joined != text || text.firstOrNull()?.isDigit() == true && '원' in text && text.endsWith("개")) return null
                     continue
                 }
                 val title = fields.getOrNull(index - 1) ?: return null
+                if (title.cls.endsWith("Button") || title.cls.endsWith("TextView") || shipmentHeading(title.label)) return null
                 val names = title.children.filter { it.cls.endsWith("TextView") }
                 val name = if (names.isEmpty()) title.label else names.singleOrNull()?.label ?: return null
                 val clean = name.trim().replaceFirst(rocket, "").trim()
@@ -202,19 +211,20 @@ class CoupangParser : ReceiptParser {
                 items += Product(clean, match[1].amount(), match[2].toInt())
             }
         }
-        val itemTotal = (products ?: return null).toLong()
-        val unitPrices = when (itemTotal) {
-            items.sumOf { it.price.toLong() } -> false
-            items.sumOf { it.price.toLong() * it.quantity } -> true
-            else -> return null
-        }
+        val gross = (products ?: return null).toLong()
+        val net = gross + adjustments.filter { it.kind == "discount" }.sumOf { it.amount.toLong() }
+        val displayed = items.sumOf { it.price.toLong() }
+        // Prefer exact line totals. Retain the legacy unit-price interpretation only for a proven gross sum.
+        val discounted = displayed != gross && displayed == net
+        val unitPrices = displayed != gross && !discounted
+        if (unitPrices && (net != gross || items.sumOf { it.price.toLong() * it.quantity } != gross)) return null
         val lines = OrderLines()
         for (item in items) {
             val amount = if (unitPrices) Math.multiplyExact(item.price, item.quantity) else item.price
             lines.item(item.name, amount, item.quantity)
         }
         lines.add("delivery", "배송비", delivery ?: return null)
-        for (line in adjustments) lines.add(line.kind, line.name, line.amount)
+        for (line in adjustments) if (!discounted || line.kind != "discount") lines.add(line.kind, line.name, line.amount)
         return lines.receipt("coupang", day, rawKey, card ?: return null, total ?: return null)
     }
 }

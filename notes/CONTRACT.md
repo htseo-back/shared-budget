@@ -102,16 +102,21 @@ const ui = createUI(document.getElementById('app'), handlers);
   }],
   receipts: {                          // 이 기간 결제 중 품목이 붙은 것만. 결제 id → 품목. 지운 품목은 빠짐
     [transactionId]: {
-      source,                          // 'lottemart' | 'coupang' | 'naverpay' | '11st' | 'gmarket' | 'auction' | 'baemin' | 'coupangeats'
+      source,                          // 'lottemart' | 'emart' | 'coupang' | 'naverpay' | '11st' | 'gmarket' | 'auction' | 'baemin' | 'coupangeats'
       storeLabel,                      // 영수증·주문에 적힌 판매처 (예: '롯데마트 테스트점')
       purchasedAt,                     // ISO 문자열, 영수증·주문에 적힌 결제 시각
       itemsTotal, discountTotal, deliveryFee, adjustTotal, paidAmount, // 원 단위 정수, discountTotal은 양수
-      lines: [{ lineNo, kind, name, unitPrice, quantity, amount, appliesTo }], // lineNo 순
+      photoCount,                      // 저장된 상품 사진 수. 사진 열이 없는 장부는 0
+      lines: [{ lineNo, kind, name, unitPrice, quantity, amount, appliesTo, photo }], // lineNo 순
+      // photo는 'data:image/jpeg;base64,...' 또는 null
       // kind: 'item' | 'discount'(amount 음수) | 'delivery' | 'adjust'. appliesTo: 할인이 붙은 품목의 lineNo 또는 null
     },
   },
 }
 ```
+
+품목을 먼저 그린다. `photoCount > 0`인 결제는 `listPurchasePhotos(transactionIds)`로 20건씩 읽어
+`view.receipts[transactionId].lines[i].photo`에 줄 번호로 붙인다. 개수가 같으면 메모리의 사진을 다시 쓰고 로그아웃하면 비운다.
 
 수집 폰 `status` 모양 (수집 폰이 보낸 키 그대로, snake_case):
 
@@ -146,8 +151,9 @@ summarize(transactions, settings, members, period)
 - `settings(id=1, total_budget 700000, grocery_budget 400000, month_start_day 1)`: 한 줄.
 - `transactions(id uuid, paid_on date, amount int, merchant, category, payer_id → members, source, device_id, external_id, created_by, created_at, updated_at)`, `unique(device_id, external_id)`.
 - `devices(id, member_id, label, token_hash, created_at, last_used_at, revoked_at)`: 갤럭시 앱 연결. 토큰 원문은 저장하지 않고 sha256만.
-- 모든 표에 RLS. 명단에 있는 로그인 사용자만 읽고 쓴다. 명단 밖 사용자·로그인 안 한 사용자는 아무것도 못 본다.
-- 실시간 갱신: `transactions`를 `supabase_realtime` publication에 넣는다.
+- 모든 표에 RLS를 켠다. 명단에 있는 로그인 사용자만 장부를 읽고 허용된 칸을 바꿀 수 있다.
+- `purchase_receipts.photo_count`는 읽기 전용 정수(0~200, 기본 0)다. `purchase_photos(transaction_id, line_no, image, created_at)`는 같은 번호의 `purchase_items` 줄이 지워지면 함께 지워진다.
+- 사진은 상품 부분만 잘라낸 작은 JPEG만 저장한다. 화면 전체 사진은 저장하거나 보내지 않는다. 실시간 구독은 `transactions`, `transfers`, `purchase_receipts`로 한정하고 사진 수 변경은 영수증으로 알린다.
 
 ### 함수(RPC)
 
@@ -155,6 +161,9 @@ summarize(transactions, settings, members, period)
 |---|---|---|
 | `create_device(p_label text) returns text` | 웹앱(로그인 사용자) | 무작위 토큰을 만들어 해시만 저장하고 토큰 원문을 한 번 돌려줌 |
 | `ingest_card_payment(p_token, p_amount, p_merchant, p_paid_at, p_category, p_external_id, p_cancel)` | 갤럭시 내 자산 앱 (로그인 없음, anon) | 토큰 확인 → 거래 한 건 추가. 같은 `(device, external_id)`면 무시 |
+| `collector_pending_payments(p_token)` | 수집 폰 | 최근 35일 안에 자동 입력된 양수 결제 중 영수증이 없는 것만 최신순으로 최대 200건 |
+| `collector_submit_purchase(p_token, p_transaction_id, p_receipt)` | 수집 폰 | 같은 35일 범위에서 영수증과 품목 저장. 이마트는 `source = 'emart'` |
+| `collector_put_photos(p_token, p_transaction_id, p_photos)` | 영수증을 보낸 수집 폰 | `[{line_no, image}]` 1~50장. 상품 줄별로 JPEG base64를 덮어쓰고 사진 수 갱신. 잘못된 장은 건너뛰고 `{status:'ok', saved, skipped}` 반환 |
 | `add_member(p_email, p_name)` | 사용자가 Supabase SQL 편집기에서 직접 | 두 사람을 명단에 넣기. API로는 못 부름 |
 
 ### 연결 코드 (웹앱이 만들고 내 자산 앱이 읽음)
@@ -170,7 +179,7 @@ POST {u}/rest/v1/rpc/ingest_card_payment
 apikey: {k}
 Content-Type: application/json
 
-{"p_token": t, "p_amount": 12300, "p_merchant": "롯데마트 서초점",
+{"p_token": t, "p_amount": 12300, "p_merchant": "롯데마트 테스트점",
  "p_paid_at": "2026-12-14T18:20:00+09:00", "p_category": "grocery",
  "p_external_id": "am-123", "p_cancel": false}
 ```

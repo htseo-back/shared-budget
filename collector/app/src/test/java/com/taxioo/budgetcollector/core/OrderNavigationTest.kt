@@ -19,7 +19,7 @@ class OrderNavigationTest {
             assertEquals(source == "coupang", steps.contains(Step.OpenCoupangDetail))
             assertEquals(Step.WaitFor("주문상세"), steps[steps.lastIndex - 1])
             assertTrue(steps.last() is Step.ReadDetail)
-            assertEquals(150000L, Recipes.maxRunMs(source))
+            assertEquals(180000L, Recipes.maxRunMs(source))
         }
         assertTrue(Recipes.parser("coupang") is CoupangParser)
         assertTrue(Recipes.parser("gmarket") is GmarketParser)
@@ -27,31 +27,37 @@ class OrderNavigationTest {
             assertEquals(90000L, Recipes.maxRunMs(source))
     }
 
-    @Test fun coupangRequiresExactlyOneDateHeaderEvenWhenAnotherOrderHasNoManageButton() {
+    @Test fun coupangRotatesByDateHeaderWithoutSubstitutingAnotherManageButton() {
         val root = Fixtures.load("coupang-list")
         val buttons = root.nodes().filter { it.label == "배송 · 주문 관리" }
         assertSame(buttons.first(), RowFinder.find(root, "coupang", payment)?.target)
         assertSame(buttons.first(), RowFinder.find(root, "coupang", payment.copy(amount = 1))?.target)
         assertNull(RowFinder.find(root, "coupang", payment.copy(paidAt = payment.paidAt.plusDays(1))))
         val duplicate = Fixtures.text(root, "2027. 1. 6", "2027. 1. 9")
-        assertNull(RowFinder.find(duplicate, "coupang", payment))
+        val links = duplicate.nodes().filter { it.label == Recipes.COUPANG_MANAGE }
+        assertSame(links.first(), RowFinder.find(duplicate, "coupang", payment)?.target)
+        assertSame(links.last(), RowFinder.find(duplicate, "coupang", payment, 1)?.target)
+        assertSame(links.first(), RowFinder.find(duplicate, "coupang", payment, 2)?.target)
         val collapsed = Fixtures.map(duplicate) { node ->
             if (node.label == "배송 · 주문 관리" && node.bounds?.valid == false)
                 ScreenNode(cls = "Button", clickable = true, text = "펼치기") else node
         }
-        assertNull(RowFinder.find(collapsed, "coupang", payment))
+        assertNull(RowFinder.find(collapsed, "coupang", payment, 1))
         assertNull(RowFinder.find(Fixtures.text(root, "배송 · 주문 관리", "배송 · 주문 관리하기"), "coupang", payment))
     }
 
-    @Test fun gmarketUsesNetSumsOnlyToResolveMultipleCards() {
+    @Test fun gmarketRotatesBecauseListedPricesDoNotProveTheCardCharge() {
         val root = Fixtures.load("gmarket-list")
         val buttons = root.nodes().filter { it.clickable && it.label == "주문상세" }
         val p = payment.copy(merchant = "G마켓", amount = 14700)
         assertSame(buttons[0], RowFinder.find(root, "gmarket", p)?.target)
-        assertSame(buttons[1], RowFinder.find(root, "gmarket", p.copy(amount = 9210))?.target)
-        assertNull(RowFinder.find(root, "gmarket", p.copy(amount = 6430)))
-        assertNull(RowFinder.find(Fixtures.text(root, "9,210원 / 1개", "14,700원 / 1개"), "gmarket", p))
-        assertNull(RowFinder.find(Fixtures.text(root, "9,210원 / 1개", "알 수 없음"), "gmarket", p))
+        assertSame(buttons[1], RowFinder.find(root, "gmarket", p.copy(amount = 9210), 1)?.target)
+        assertSame(buttons[0], RowFinder.find(root, "gmarket", p.copy(amount = 6430), 2)?.target)
+        for (text in listOf("14,700원 / 1개", "알 수 없음")) {
+            val list = Fixtures.text(root, "9,210원 / 1개", text)
+            assertSame(list.nodes().filter { it.clickable && it.label == "주문상세" }[1],
+                RowFinder.find(list, "gmarket", p, 3)?.target)
+        }
         assertSame(buttons[2], RowFinder.find(root, "gmarket", p.copy(paidAt = p.paidAt.minusDays(5)))?.target)
         assertNull(RowFinder.find(root, "gmarket", p.copy(paidAt = p.paidAt.plusDays(1))))
         assertNull(RowFinder.find(Fixtures.text(root, "주문상세", "내역삭제"), "gmarket", p))

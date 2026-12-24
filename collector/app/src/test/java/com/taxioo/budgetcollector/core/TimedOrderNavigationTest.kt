@@ -10,13 +10,13 @@ class TimedOrderNavigationTest {
     private fun window(vararg nodes: ScreenNode) = ScreenNode(bounds = screen, children = nodes.toList())
 
     @Test fun localOrderTestsDoNotChangeTheLedgerTimeRule() {
-        assertEquals(setOf("coupang", "gmarket", "naverpay", "11st"),
+        assertEquals(setOf("coupang", "gmarket", "naverpay", "11st", "emart", "lottemart"),
             CollectorSources.all.map { it.id }.filter(::hasShopTest).toSet())
         assertEquals(setOf("coupang", "gmarket"), StoreMatcher.stores.map { it.id }.filter(::isDateOnlyShop).toSet())
         for (source in listOf("naverpay", "11st")) {
             val route = Recipes.forStore(source)
             assertEquals(Step.Launch(StoreMatcher.shop(source).packageName), route.first())
-            assertEquals(150000L, Recipes.maxRunMs(source))
+            assertEquals(180000L, Recipes.maxRunMs(source))
             assertTrue(route[route.indexOf(Step.VerifyOrderList) + 1] is Step.FindRow)
             assertEquals(Step.WaitFor(Recipes.ORDER_DETAIL), route[route.lastIndex - 1])
             assertTrue(route.last() is Step.ReadDetail)

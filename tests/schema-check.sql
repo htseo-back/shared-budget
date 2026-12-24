@@ -1,4 +1,16 @@
 -- 이 파일은 테스트용 auth 스키마가 있는 임시 DB에서만 실행합니다.
+-- 기존 영수증의 초기값과 사진을 저장한 뒤의 재실행을 모두 확인합니다.
+do $$
+begin
+  assert (select photo_count = 0 from public.purchase_receipts
+    where transaction_id = '20000000-0000-0000-0000-000000000001'), 'legacy photo count not zero';
+end;
+$$;
+insert into public.purchase_photos (transaction_id, line_no, image)
+  values ('20000000-0000-0000-0000-000000000001', 1, '/9j/' || repeat('A', 132));
+update public.purchase_receipts set photo_count = 1 where transaction_id = '20000000-0000-0000-0000-000000000001';
+grant update (photo_count) on public.purchase_receipts to authenticated;
+grant select (image), update (image) on public.purchase_photos to anon, authenticated, service_role;
 -- 기존 6개 상점의 자동 이름 제약이 있어도 스키마 재실행으로 확장되어야 합니다.
 alter table public.purchase_receipts drop constraint purchase_receipts_source_check;
 alter table public.purchase_receipts
@@ -18,23 +30,33 @@ begin
   assert not has_function_privilege('service_role', 'public.add_member(text,text)', 'EXECUTE'), 'service role can add member';
   assert (select count(*) from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'transactions') = 1, 'realtime table missing';
   assert (select count(*) from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'purchase_receipts') = 1, 'receipt realtime table missing';
+  assert not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime'
+    and schemaname = 'public' and tablename = 'purchase_photos'), 'photos must not be published';
   assert to_regprocedure('public.create_device(text)') is null, 'obsolete create_device overload remains';
   assert (select kind = 'card' and status is null and status_at is null and token_hash = 'pre-collector-test-hash'
     from public.devices where id = '10000000-0000-0000-0000-000000000001'), 'legacy device changed';
-  assert (select paid_on = '2026-01-10' and paid_at is null and amount = 71290 and merchant = '롯데마트 테스트점'
+  assert (select paid_on = '2026-01-10' and paid_at is null and amount = 68480 and merchant = '롯데마트 테스트점'
     from public.transactions where external_id = 'migration-test'), 'legacy payment changed';
-  assert (select paid_amount = 71290 and dismissed_at = '2026-01-10T19:00:00+09:00'
+  assert (select paid_amount = 68480 and dismissed_at = '2026-01-10T19:00:00+09:00' and photo_count = 1
     from public.purchase_receipts where transaction_id = '20000000-0000-0000-0000-000000000001'), 'receipt lost on schema reapply';
   assert (select count(*) from public.purchase_items where transaction_id = '20000000-0000-0000-0000-000000000001') = 3,
     'items lost on schema reapply';
+  assert (select image = '/9j/' || repeat('A', 132) and created_at is not null from public.purchase_photos
+    where transaction_id = '20000000-0000-0000-0000-000000000001' and line_no = 1), 'photo lost on schema reapply';
+  begin
+    update public.purchase_receipts set photo_count = 201;
+    raise exception 'invalid photo count accepted';
+  exception when check_violation then null;
+  end;
   assert (select count(*) from pg_constraint
     where conrelid = 'public.purchase_receipts'::regclass and contype = 'c'
       and (select attnum from pg_attribute where attrelid = 'public.purchase_receipts'::regclass
         and attname = 'source') = any(conkey)) = 1, 'receipt source check duplicated or missing after reapply';
   assert (select convalidated and pg_get_constraintdef(oid) like '%''baemin''%'
       and pg_get_constraintdef(oid) like '%''coupangeats''%'
+      and pg_get_constraintdef(oid) like '%''emart''%'
     from pg_constraint where conrelid = 'public.purchase_receipts'::regclass
-      and conname = 'purchase_receipts_source_check'), 'delivery receipt sources missing after legacy reapply';
+      and conname = 'purchase_receipts_source_check'), 'receipt sources missing after legacy reapply';
   begin
     perform public.add_member('missing@example.invalid', '없음');
     raise exception 'missing user accepted';
@@ -210,7 +232,8 @@ declare
   v_function text;
 begin
   foreach v_function in array array['public.collector_pending_payments(text)',
-    'public.collector_submit_purchase(text,uuid,jsonb)', 'public.collector_report_status(text,jsonb)'] loop
+    'public.collector_submit_purchase(text,uuid,jsonb)', 'public.collector_put_photos(text,uuid,jsonb)',
+    'public.collector_report_status(text,jsonb)'] loop
     assert has_function_privilege('anon', v_function, 'EXECUTE'), 'anon collector RPC grant missing';
     assert has_function_privilege('authenticated', v_function, 'EXECUTE'), 'authenticated collector RPC grant missing';
     assert not has_function_privilege('service_role', v_function, 'EXECUTE'), 'service role can execute collector RPC';
@@ -222,7 +245,12 @@ begin
   assert not has_function_privilege('anon', 'public.create_device(text,text)', 'EXECUTE'), 'anon can create devices';
   assert not has_function_privilege('service_role', 'public.create_device(text,text)', 'EXECUTE'), 'service role can create devices';
   assert (select bool_and(relrowsecurity) from pg_class
-    where oid in ('public.purchase_receipts'::regclass, 'public.purchase_items'::regclass)), 'purchase RLS missing';
+    where oid in ('public.purchase_receipts'::regclass, 'public.purchase_items'::regclass,
+      'public.purchase_photos'::regclass)), 'purchase RLS missing';
+  assert not has_any_column_privilege('anon', 'public.purchase_photos', 'SELECT,INSERT,UPDATE'), 'anon photo grant remains';
+  assert not has_any_column_privilege('service_role', 'public.purchase_photos', 'SELECT,INSERT,UPDATE'), 'service photo grant remains';
+  assert not has_any_column_privilege('authenticated', 'public.purchase_photos', 'INSERT,UPDATE'), 'member can write photos';
+  assert not has_table_privilege('authenticated', 'public.purchase_photos', 'DELETE,TRUNCATE'), 'member can delete photos';
 end;
 $$;
 
@@ -230,8 +258,10 @@ set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
 select public.create_device('수집 시험 카드') as card_token \gset
 select public.create_device(p_label => '수집 시험 태블릿', p_kind => 'collector') as collector_token \gset
+select public.create_device('다른 시험 수집기', 'collector') as other_collector_token \gset
 select set_config('budget.card_token', :'card_token', false) as ignored \gset
 select set_config('budget.collector_token', :'collector_token', false) as ignored \gset
+select set_config('budget.other_collector_token', :'other_collector_token', false) as ignored \gset
 do $$
 begin
   assert (select kind = 'card' from public.devices where label = '수집 시험 카드'), 'default device kind changed';
@@ -269,38 +299,38 @@ reset role;
 insert into public.transactions (id, paid_on, paid_at, amount, merchant, category, payer_id, source, device_id, external_id)
 select ('30000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid,
   (now() at time zone 'Asia/Seoul')::date,
-  case n when 2 then now() - interval '1 hour' when 5 then now() - interval '3 days 1 second'
-    when 6 then null when 7 then now() + interval '1 second' when 10 then now() - interval '3 days'
-    when 11 then now() else now() - interval '2 hours' end,
-  case n when 2 then 11950 when 4 then -71290 else 71290 end,
+  case n when 2 then now() - interval '1 hour' when 5 then now() - interval '36 days'
+    when 6 then null when 7 then now() + interval '1 second' when 10 then now() - interval '35 days'
+    when 11 then now() when 13 then now() - interval '34 days' else now() - interval '2 hours' end,
+  case n when 2 then 11950 when 4 then -68480 else 68480 end,
   case n when 2 then '테스트 브랜드스토어' else '롯데마트 테스트점' end, 'grocery',
   '00000000-0000-0000-0000-000000000001', case n when 3 then 'manual' else 'auto' end,
   case when n <> 3 then (select id from public.devices where label = '수집 시험 카드') end,
   case when n <> 3 then 'collector-fixture-' || n end
-from generate_series(1, 12) n;
+from generate_series(1, 13) n;
 
 insert into public.purchase_receipts (transaction_id, device_id, source, store_label, purchased_at,
   items_total, discount_total, delivery_fee, adjust_total, paid_amount, receipt_key, dismissed_at)
 select id, (select id from public.devices where label = '수집 시험 태블릿'), 'lottemart', merchant, paid_at,
-  94960, 23667, 0, -3, 71290, repeat(case external_id when 'collector-fixture-8' then '8' else '9' end, 64),
+  90480, 21994, 0, -6, 68480, repeat(case external_id when 'collector-fixture-8' then '8' else '9' end, 64),
   case external_id when 'collector-fixture-9' then now() end
 from public.transactions where external_id in ('collector-fixture-8', 'collector-fixture-9');
 insert into public.purchase_items (transaction_id, line_no, kind, name, amount, applies_to)
 select t.id, l.line_no, l.kind, l.name, l.amount, l.applies_to
 from public.transactions t cross join (values
-  (1, 'item', '테스트 품목 합계', 94960, null::integer),
-  (2, 'discount', '테스트 할인 합계', -23667, 1), (3, 'adjust', '단수할인', -3, null)
+  (1, 'item', '테스트 품목 합계', 90480, null::integer),
+  (2, 'discount', '테스트 할인 합계', -21994, 1), (3, 'adjust', '단수할인', -6, null)
 ) l(line_no, kind, name, amount, applies_to)
 where t.external_id in ('collector-fixture-8', 'collector-fixture-9');
 
 -- 날짜는 실행일 기준으로 옮기고, 금액·가게는 설계서의 가짜 표본만 사용합니다.
 select set_config('budget.receipt', jsonb_build_object(
   'source', 'lottemart', 'store_label', '롯데마트 테스트점', 'purchased_at', now() - interval '2 hours',
-  'items_total', 94960, 'discount_total', 23667, 'delivery_fee', 0, 'adjust_total', -3, 'paid_amount', 71290,
+  'items_total', 90480, 'discount_total', 21994, 'delivery_fee', 0, 'adjust_total', -6, 'paid_amount', 68480,
   'receipt_key', repeat('a', 64), 'lines', jsonb_build_array(
-    jsonb_build_object('line_no', 1, 'kind', 'item', 'name', '테스트 품목 합계', 'unit_price', 94960, 'quantity', 1, 'amount', 94960),
-    jsonb_build_object('line_no', 2, 'kind', 'discount', 'name', '테스트 할인 합계', 'amount', -23667, 'applies_to', 1),
-    jsonb_build_object('line_no', 3, 'kind', 'adjust', 'name', '단수할인', 'amount', -3)
+    jsonb_build_object('line_no', 1, 'kind', 'item', 'name', '테스트 품목 합계', 'unit_price', 90480, 'quantity', 1, 'amount', 90480),
+    jsonb_build_object('line_no', 2, 'kind', 'discount', 'name', '테스트 할인 합계', 'amount', -21994, 'applies_to', 1),
+    jsonb_build_object('line_no', 3, 'kind', 'adjust', 'name', '단수할인', 'amount', -6)
   ))::text, false) as ignored \gset
 
 set role anon;
@@ -322,13 +352,18 @@ begin
     exception when invalid_authorization_specification then assert sqlerrm = 'invalid device code';
     end;
     begin
+      perform public.collector_put_photos(v_token, '30000000-0000-0000-0000-000000000008', '[{}]');
+      raise exception 'invalid collector token accepted for photos';
+    exception when invalid_authorization_specification then assert sqlerrm = 'invalid device code';
+    end;
+    begin
       perform public.collector_report_status(v_token, '{}');
       raise exception 'invalid collector token accepted for status';
     exception when invalid_authorization_specification then assert sqlerrm = 'invalid device code';
     end;
   end loop;
   begin
-    perform public.ingest_card_payment(current_setting('budget.collector_token'), 71290, '롯데마트 테스트점', now(), 'grocery', 'wrong-kind');
+    perform public.ingest_card_payment(current_setting('budget.collector_token'), 68480, '롯데마트 테스트점', now(), 'grocery', 'wrong-kind');
     raise exception 'collector token accepted for card ingestion';
   exception when invalid_authorization_specification then assert sqlerrm = 'invalid device code';
   end;
@@ -342,12 +377,17 @@ begin
     raise exception 'anon read items';
   exception when insufficient_privilege then null;
   end;
+  begin
+    perform image from public.purchase_photos;
+    raise exception 'anon read photos';
+  exception when insufficient_privilege then null;
+  end;
   v_pending := public.collector_pending_payments(current_setting('budget.collector_token'))::jsonb;
-  assert jsonb_array_length(v_pending) = 5, 'pending filters failed';
+  assert jsonb_array_length(v_pending) = 6, 'pending filters failed';
   assert (select array_agg(value ->> 'id' order by ordinality) from jsonb_array_elements(v_pending) with ordinality) = array[
-    '30000000-0000-0000-0000-000000000010', '30000000-0000-0000-0000-000000000001',
-    '30000000-0000-0000-0000-000000000012', '30000000-0000-0000-0000-000000000002',
-    '30000000-0000-0000-0000-000000000011'], 'pending bounds or order failed';
+    '30000000-0000-0000-0000-000000000011', '30000000-0000-0000-0000-000000000002',
+    '30000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000012',
+    '30000000-0000-0000-0000-000000000013', '30000000-0000-0000-0000-000000000010'], 'pending bounds or order failed';
   assert (select array_agg(key order by key) from jsonb_object_keys(v_pending -> 0) key) = array['amount', 'id', 'merchant', 'paid_at'],
     'pending returned unexpected fields';
 end;
@@ -357,16 +397,16 @@ reset role;
 savepoint pending_limit;
 insert into public.transactions (id, paid_on, paid_at, amount, merchant, category, payer_id, source)
 select ('40000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid, current_date,
-  now() - interval '2 days' + n * interval '1 second', 71290, '롯데마트 테스트점', 'grocery',
-  '00000000-0000-0000-0000-000000000001', 'auto' from generate_series(1, 60) n;
+  now() - interval '2 days' + n * interval '1 second', 68480, '롯데마트 테스트점', 'grocery',
+  '00000000-0000-0000-0000-000000000001', 'auto' from generate_series(1, 210) n;
 set role anon;
 do $$
 declare
   v_pending jsonb := public.collector_pending_payments(current_setting('budget.collector_token'))::jsonb;
 begin
-  assert jsonb_array_length(v_pending) = 50, 'pending limit failed';
-  assert v_pending -> 0 ->> 'id' = '30000000-0000-0000-0000-000000000010', 'oldest pending payment missing';
-  assert v_pending -> 49 ->> 'id' = '40000000-0000-0000-0000-000000000049', 'pending limit is not oldest first';
+  assert jsonb_array_length(v_pending) = 200, 'pending limit failed';
+  assert v_pending -> 0 ->> 'id' = '30000000-0000-0000-0000-000000000011', 'newest pending payment missing';
+  assert v_pending -> 199 ->> 'id' = '40000000-0000-0000-0000-000000000015', 'pending limit is not newest first';
 end;
 $$;
 reset role;
@@ -396,11 +436,11 @@ begin
     v_receipt || '{"purchased_at":"invalid-date"}', v_receipt || '{"purchased_at":"infinity"}',
     v_receipt || jsonb_build_object('purchased_at', now() - interval '59 minutes 59 seconds'),
     v_receipt || jsonb_build_object('purchased_at', now() - interval '3 hours 1 second'),
-    v_receipt || '{"paid_amount":71291}', v_receipt || '{"paid_amount":"71290"}',
-    v_receipt || '{"items_total":94961}', v_receipt || '{"discount_total":23668}',
+    v_receipt || '{"paid_amount":68481}', v_receipt || '{"paid_amount":"68480"}',
+    v_receipt || '{"items_total":90481}', v_receipt || '{"discount_total":23668}',
     v_receipt || '{"delivery_fee":1}', v_receipt || '{"adjust_total":-2}',
-    v_receipt || '{"items_total":94961,"discount_total":23668}',
-    v_receipt || '{"items_total":2147483648}', v_receipt || '{"items_total":94960.5}',
+    v_receipt || '{"items_total":90481,"discount_total":23668}',
+    v_receipt || '{"items_total":2147483648}', v_receipt || '{"items_total":90480.5}',
     v_receipt || '{"lines":null}', v_receipt || '{"lines":{}}', v_receipt || '{"lines":[]}',
     v_receipt || jsonb_build_object('lines', (select jsonb_agg(v_receipt -> 'lines' -> 0) from generate_series(1, 201))),
     jsonb_set(v_receipt, '{lines,0}', 'null'), jsonb_set(v_receipt, '{lines,0}', '"raw-test-text"'),
@@ -408,9 +448,9 @@ begin
     jsonb_set(v_receipt, '{lines,0,line_no}', '2'), jsonb_set(v_receipt, '{lines,0,line_no}', '"1"'),
     jsonb_set(v_receipt, '{lines,0,kind}', '"unknown"'), jsonb_set(v_receipt, '{lines,0,name}', '" "'),
     jsonb_set(v_receipt, '{lines,0,name}', to_jsonb(repeat('가', 201))),
-    jsonb_set(v_receipt, '{lines,0,amount}', '-94960'), jsonb_set(v_receipt, '{lines,1,amount}', '23667'),
-    jsonb_set(v_receipt, '{lines,0,amount}', '94959'), jsonb_set(v_receipt, '{lines,0,amount}', '94960.5'),
-    jsonb_set(v_receipt, '{lines,0,unit_price}', '2147483648'), jsonb_set(v_receipt, '{lines,0,unit_price}', '"94960"'),
+    jsonb_set(v_receipt, '{lines,0,amount}', '-90480'), jsonb_set(v_receipt, '{lines,1,amount}', '21994'),
+    jsonb_set(v_receipt, '{lines,0,amount}', '90479'), jsonb_set(v_receipt, '{lines,0,amount}', '90480.5'),
+    jsonb_set(v_receipt, '{lines,0,unit_price}', '2147483648'), jsonb_set(v_receipt, '{lines,0,unit_price}', '"90480"'),
     jsonb_set(v_receipt, '{lines,0,quantity}', '0'), jsonb_set(v_receipt, '{lines,0,quantity}', '10000'),
     jsonb_set(v_receipt, '{lines,0,quantity}', 'true'), jsonb_set(v_receipt, '{lines,1,quantity}', '1'),
     jsonb_set(v_receipt, '{lines,1,unit_price}', '1'), jsonb_set(v_receipt, '{lines,0,applies_to}', '1'),
@@ -483,8 +523,16 @@ begin
   assert public.collector_submit_purchase(v_token, '30000000-0000-0000-0000-000000000002', v_naver)::jsonb = '{"status":"added"}',
     'naver receipt with out-of-order lines and nullable item fields rejected';
   assert public.collector_submit_purchase(v_token, '30000000-0000-0000-0000-000000000010',
-    v_receipt || jsonb_build_object('receipt_key', repeat('d', 64), 'purchased_at', now() - interval '3 days'))::jsonb = '{"status":"added"}',
-    'exactly three-day-old payment rejected';
+    v_receipt || jsonb_build_object('receipt_key', repeat('d', 64), 'purchased_at', now() - interval '35 days'))::jsonb = '{"status":"added"}',
+    'exactly 35-day-old payment rejected';
+  assert public.collector_submit_purchase(v_token, '30000000-0000-0000-0000-000000000005',
+    v_receipt || jsonb_build_object('purchased_at', now() - interval '36 days'))::jsonb = '{"status":"not_found"}',
+    '36-day-old payment accepted';
+  assert public.collector_submit_purchase(v_token, '30000000-0000-0000-0000-000000000013',
+    v_receipt || jsonb_build_object('source', 'emart', 'store_label', '시험 가게', 'receipt_key', repeat('6', 64),
+      'purchased_at', now() - interval '34 days', 'photo_count', 100,
+      'lines', (v_receipt -> 'lines') || '[{"line_no":7,"kind":"item","name":"시험 증정품","amount":0}]'::jsonb
+    ))::jsonb = '{"status":"added"}', '34-day-old emart receipt rejected';
   v_receipt := v_receipt || jsonb_build_object('receipt_key', repeat('f', 64), 'purchased_at', now(),
     'lines', (v_receipt -> 'lines') || (select jsonb_agg(jsonb_build_object(
       'line_no', n, 'kind', 'adjust', 'name', '테스트 조정', 'amount', 0)) from generate_series(4, 200) n));
@@ -496,15 +544,80 @@ $$;
 reset role;
 do $$
 begin
-  assert (select paid_amount = 71290 and items_total = 94960 and discount_total = 23667 and adjust_total = -3
+  assert (select paid_amount = 68480 and items_total = 90480 and discount_total = 21994 and adjust_total = -6
     and dismissed_at is null and created_at = now() and device_id = (select id from public.devices where label = '수집 시험 태블릿')
     from public.purchase_receipts where transaction_id = '30000000-0000-0000-0000-000000000001'), 'stored receipt fields incorrect';
-  assert (select count(*) = 3 and sum(amount) = 71290 from public.purchase_items
+  assert (select count(*) = 3 and sum(amount) = 68480 from public.purchase_items
     where transaction_id = '30000000-0000-0000-0000-000000000001'), 'stored lines incorrect';
   assert (select count(*) from public.purchase_items where transaction_id = '30000000-0000-0000-0000-000000000011') = 200,
     'receipt lines truncated';
+  assert (select source = 'emart' and photo_count = 0 from public.purchase_receipts
+    where transaction_id = '30000000-0000-0000-0000-000000000013'), 'incorrect store or forged photo count';
   assert (select token_hash = encode(extensions.digest(current_setting('budget.collector_token'), 'sha256'), 'hex')
     and last_used_at is not null from public.devices where label = '수집 시험 태블릿'), 'collector hash or usage timestamp incorrect';
+end;
+$$;
+
+-- 실제 사진 대신 JPEG 시작 바이트 뒤에 0을 채운 시험값으로 크기와 줄 번호를 확인합니다.
+update public.devices set last_used_at = null where label = '수집 시험 태블릿';
+set role anon;
+do $$
+declare
+  v_token text := current_setting('budget.collector_token');
+  v_id uuid := '30000000-0000-0000-0000-000000000013';
+  v_small text := '/9j/' || repeat('A', 130) || '=='; -- 100바이트
+  v_large text := '/9j/' || repeat('A', 53330) || '=='; -- 40000바이트
+  v_good jsonb := jsonb_build_object('line_no', 1, 'image', v_small);
+  v_bad jsonb;
+begin
+  assert public.collector_put_photos(current_setting('budget.other_collector_token'), v_id, jsonb_build_array(v_good))::jsonb
+    = '{"status":"not_found"}', 'another collector attached a photo';
+  assert public.collector_put_photos(v_token, '30000000-0000-0000-0000-000000000003', jsonb_build_array(v_good))::jsonb
+    = '{"status":"not_found"}', 'missing receipt accepted';
+  foreach v_bad in array array[null::jsonb, 'null'::jsonb, '{}'::jsonb, '[]'::jsonb,
+    (select jsonb_agg(v_good) from generate_series(1, 51))] loop
+    assert public.collector_put_photos(v_token, v_id, v_bad)::jsonb = '{"status":"invalid"}', 'invalid photo array accepted';
+  end loop;
+  v_bad := jsonb_build_array(
+    null, 1, 'invalid', '{}'::jsonb, v_good - 'image', v_good - 'line_no',
+    v_good || '{"line_no":"1"}', v_good || '{"line_no":1.5}', v_good || '{"line_no":2147483648}',
+    v_good || '{"line_no":2}', v_good || '{"line_no":3}', v_good || '{"line_no":4}',
+    v_good || '{"image":null}', v_good || '{"image":42}',
+    v_good || jsonb_build_object('image', '/9j/' || repeat('A', 128)),
+    v_good || jsonb_build_object('image', '/9j/' || repeat('A', 53331) || '='),
+    v_good || jsonb_build_object('image', repeat('A', 136)),
+    v_good || jsonb_build_object('image', 'data:image/jpeg;base64,' || v_small),
+    v_good || jsonb_build_object('image', v_small || E'\n\n\n\n'),
+    v_good || jsonb_build_object('image', '/9j/====' || repeat('A', 128)),
+    v_good || jsonb_build_object('image', v_small || '!'));
+  assert public.collector_put_photos(v_token, v_id, v_bad)::jsonb =
+    jsonb_build_object('status', 'ok', 'saved', 0, 'skipped', jsonb_array_length(v_bad)),
+    'an invalid photo was stored';
+  assert public.collector_put_photos(v_token, v_id, v_bad || jsonb_build_array(
+    v_good, v_good || '{"image":"/9j/"}', jsonb_build_object('line_no', 1, 'image', v_large),
+    jsonb_build_object('line_no', 7, 'image', v_large)))::jsonb =
+    jsonb_build_object('status', 'ok', 'saved', 2, 'skipped', jsonb_array_length(v_bad) + 2),
+    'bad or duplicate photo prevented partial save';
+  assert public.collector_put_photos(v_token, '30000000-0000-0000-0000-000000000001',
+    (select jsonb_agg(v_good) from generate_series(1, 50)))::jsonb = '{"status":"ok","saved":1,"skipped":49}',
+    '50-photo batch rejected or duplicate lines counted twice';
+end;
+$$;
+reset role;
+do $$
+declare
+  v_id uuid := '30000000-0000-0000-0000-000000000013';
+begin
+  assert (select last_used_at is not null from public.devices where label = '수집 시험 태블릿'), 'photo use not recorded';
+  assert (select photo_count = 2 from public.purchase_receipts where transaction_id = v_id), 'wrong photo count';
+  assert (select array_agg(octet_length(decode(image, 'base64')) order by line_no) from public.purchase_photos
+    where transaction_id = v_id) = array[100, 40000], 'photo boundaries, order or first valid photo incorrect';
+  assert public.collector_put_photos(current_setting('budget.collector_token'), v_id,
+    jsonb_build_array(jsonb_build_object('line_no', 1, 'image', '/9j/' || repeat('B', 132))))::jsonb
+    = '{"status":"ok","saved":1,"skipped":0}', 'photo replacement rejected';
+  assert (select photo_count = 2 from public.purchase_receipts where transaction_id = v_id), 'replacement changed photo count';
+  assert (select image = '/9j/' || repeat('B', 132) from public.purchase_photos
+    where transaction_id = v_id and line_no = 1), 'photo not replaced';
 end;
 $$;
 
@@ -542,12 +655,14 @@ declare
 begin
   assert (select count(*) from public.purchase_receipts) > 0, 'member cannot read receipts';
   assert (select count(*) from public.purchase_items) > 0, 'member cannot read items';
+  assert (select count(image) from public.purchase_photos
+    where transaction_id = '30000000-0000-0000-0000-000000000001') = 1, 'member cannot read photos';
   assert (select status ->> 'app_version' = '0.1.0' and status_at is not null and last_used_at is not null
     from public.devices where label = '수집 시험 태블릿'), 'member cannot read collector status or invalid status overwrote it';
   assert (select kind = 'collector' and status -> 'screen_locked' = 'true'::jsonb
     from public.devices where label = '수집 시험 태블릿'), 'screen_locked boolean was not preserved for collector device';
   foreach v_column in array array['transaction_id', 'device_id', 'source', 'store_label', 'purchased_at',
-    'items_total', 'discount_total', 'delivery_fee', 'adjust_total', 'paid_amount', 'receipt_key', 'created_at'] loop
+    'items_total', 'discount_total', 'delivery_fee', 'adjust_total', 'paid_amount', 'receipt_key', 'created_at', 'photo_count'] loop
     assert not has_column_privilege('public.purchase_receipts', v_column, 'UPDATE'), 'member can edit receipt metadata';
   end loop;
   assert has_column_privilege('public.purchase_receipts', 'dismissed_at', 'UPDATE'), 'dismiss permission missing';
@@ -582,6 +697,27 @@ begin
     raise exception 'direct item delete accepted';
   exception when insufficient_privilege then null;
   end;
+  begin
+    insert into public.purchase_photos (transaction_id, line_no, image)
+      values ('30000000-0000-0000-0000-000000000012', 1, '/9j/' || repeat('A', 132));
+    raise exception 'direct photo insert accepted';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    update public.purchase_photos set image = '/9j/' || repeat('A', 132);
+    raise exception 'direct photo update accepted';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    delete from public.purchase_photos;
+    raise exception 'direct photo delete accepted';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    update public.purchase_receipts set photo_count = 0;
+    raise exception 'member changed photo count';
+  exception when insufficient_privilege then null;
+  end;
   update public.purchase_receipts set dismissed_at = now() where transaction_id = '30000000-0000-0000-0000-000000000001';
   assert (select dismissed_at = now() from public.purchase_receipts where transaction_id = '30000000-0000-0000-0000-000000000001'),
     'member cannot dismiss receipt';
@@ -589,6 +725,9 @@ begin
     '30000000-0000-0000-0000-000000000001', current_setting('budget.receipt')::jsonb)::jsonb = '{"status":"duplicate"}',
     'dismissed receipt collected again';
   assert public.collector_pending_payments(current_setting('budget.collector_token'))::jsonb = '[]', 'dismissed receipt is pending';
+  assert public.collector_put_photos(current_setting('budget.collector_token'), '30000000-0000-0000-0000-000000000001',
+    jsonb_build_array(jsonb_build_object('line_no', 1, 'image', '/9j/' || repeat('A', 132))))::jsonb
+    = '{"status":"not_found"}', 'dismissed receipt accepted photos';
 end;
 $$;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
@@ -598,6 +737,7 @@ declare
 begin
   assert (select count(*) from public.purchase_receipts) = 0, 'outsider read receipts';
   assert (select count(*) from public.purchase_items) = 0, 'outsider read items';
+  assert (select count(*) from public.purchase_photos) = 0, 'outsider read photos';
   update public.purchase_receipts set dismissed_at = now();
   get diagnostics v_count = row_count;
   assert v_count = 0, 'outsider dismissed receipt';
@@ -613,6 +753,8 @@ begin
     'receipt did not cascade on payment delete';
   assert not exists (select 1 from public.purchase_items where transaction_id = '30000000-0000-0000-0000-000000000001'),
     'items did not cascade on payment delete';
+  assert not exists (select 1 from public.purchase_photos where transaction_id = '30000000-0000-0000-0000-000000000001'),
+    'photos did not cascade on payment delete';
 end;
 $$;
 set role anon;
@@ -628,6 +770,11 @@ begin
   begin
     perform public.collector_submit_purchase(v_token, '30000000-0000-0000-0000-000000000012', current_setting('budget.receipt')::jsonb);
     raise exception 'revoked collector submitted receipt';
+  exception when invalid_authorization_specification then assert sqlerrm = 'invalid device code';
+  end;
+  begin
+    perform public.collector_put_photos(v_token, '30000000-0000-0000-0000-000000000013', '[{}]');
+    raise exception 'revoked collector attached a photo';
   exception when invalid_authorization_specification then assert sqlerrm = 'invalid device code';
   end;
   begin

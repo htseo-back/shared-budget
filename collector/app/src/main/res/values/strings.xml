@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name">구매 내역 수집기</string>
-    <string name="accessibility_description">집에 둔 수집 폰이 쇼핑 앱의 영수증·주문 화면과 flex의 내 근무·휴가 시간을 읽어 공동생활비 장부에 보내요. 글자를 입력하거나 결제·삭제·출퇴근·등록 버튼을 누르지 않아요.</string>
+    <string name="accessibility_description">집에 둔 수집 폰이 쇼핑 앱의 영수증·주문 화면과 flex의 내 근무·휴가 시간을 읽어 공동생활비 장부에 보내요. 지원하는 주문 화면에서는 상품 사진 부분만 잘라 함께 보내요. 전체 화면은 저장하지 않아요. 글자를 입력하거나 결제·삭제·출퇴근·등록 버튼을 누르지 않아요.</string>
     <style name="WakeTheme" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>

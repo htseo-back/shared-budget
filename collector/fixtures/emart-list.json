@@ -1,0 +1,299 @@
+{
+ "package": "com.emart.today",
+ "note": "모든 상품, 매장, 결제와 식별 정보는 지어낸 시험용 값입니다.",
+ "root": {
+  "cls": "FrameLayout",
+  "children": [
+   {
+    "cls": "WebView",
+    "b": [
+     0,
+     100,
+     850,
+     1500
+    ],
+    "scrollable": true,
+    "children": [
+     {
+      "cls": "View",
+      "desc": "영수증",
+      "clickable": true,
+      "b": [
+       280,
+       1300,
+       420,
+       1480
+      ],
+      "children": [
+       {
+        "cls": "TextView",
+        "text": "영수증"
+       }
+      ]
+     },
+     {
+      "cls": "Button",
+      "clickable": true,
+      "b": [
+       460,
+       880,
+       650,
+       980
+      ],
+      "text": "레이어 닫기"
+     },
+     {
+      "cls": "Button",
+      "clickable": true,
+      "b": [
+       460,
+       880,
+       650,
+       980
+      ],
+      "text": "말풍선 닫기"
+     }
+    ]
+   },
+   {
+    "cls": "WebView",
+    "b": [
+     0,
+     100,
+     850,
+     1500
+    ],
+    "scrollable": true,
+    "children": [
+     {
+      "cls": "WebView",
+      "b": [
+       0,
+       100,
+       850,
+       1500
+      ],
+      "scrollable": true,
+      "children": [
+       {
+        "cls": "View",
+        "id": "ern-header",
+        "children": [
+         {
+          "cls": "TextView",
+          "text": "모바일 영수증"
+         }
+        ]
+       },
+       {
+        "cls": "CheckBox",
+        "clickable": true,
+        "checkable": true,
+        "b": [
+         10,
+         170,
+         210,
+         220
+        ],
+        "text": "모바일 영수증만 받기"
+       },
+       {
+        "cls": "CheckBox",
+        "clickable": true,
+        "checkable": true,
+        "b": [
+         10,
+         170,
+         210,
+         220
+        ],
+        "text": "쇼핑혜택/쿠폰/영수증알림"
+       },
+       {
+        "cls": "View",
+        "desc": "이전달 보기",
+        "clickable": true,
+        "b": [
+         60,
+         360,
+         170,
+         425
+        ],
+        "children": []
+       },
+       {
+        "cls": "TextView",
+        "text": "2026.11"
+       },
+       {
+        "cls": "View",
+        "desc": "다음달 보기",
+        "clickable": true,
+        "b": [
+         690,
+         360,
+         800,
+         425
+        ],
+        "children": []
+       },
+       {
+        "cls": "ListView",
+        "id": "receipt_list",
+        "children": [
+         {
+          "cls": "View",
+          "b": [
+           20,
+           480,
+           800,
+           600
+          ],
+          "children": [
+           {
+            "cls": "View",
+            "desc": "이마트 가상달점 11/9(월) 카드결제 취소",
+            "clickable": true,
+            "b": [
+             30,
+             480,
+             510,
+             600
+            ],
+            "children": [
+             {
+              "cls": "TextView",
+              "text": "이마트 가상달점"
+             },
+             {
+              "cls": "TextView",
+              "text": "11/9(월) 카드결제 취소"
+             }
+            ]
+           },
+           {
+            "cls": "View",
+            "children": [
+             {
+              "cls": "View",
+              "clickable": true,
+              "b": [
+               520,
+               480,
+               790,
+               600
+              ],
+              "text": "17,210원",
+              "children": []
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "cls": "View",
+          "b": [
+           20,
+           620,
+           800,
+           740
+          ],
+          "children": [
+           {
+            "cls": "View",
+            "desc": "이마트 가상새싹점 11/8(일) 카드결제",
+            "clickable": true,
+            "b": [
+             30,
+             620,
+             510,
+             740
+            ],
+            "children": [
+             {
+              "cls": "TextView",
+              "text": "이마트 가상새싹점"
+             },
+             {
+              "cls": "TextView",
+              "text": "11/8(일) 카드결제"
+             }
+            ]
+           },
+           {
+            "cls": "View",
+            "children": [
+             {
+              "cls": "View",
+              "clickable": true,
+              "b": [
+               520,
+               620,
+               790,
+               740
+              ],
+              "text": "17,210원",
+              "children": []
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "cls": "View",
+          "b": [
+           20,
+           760,
+           800,
+           880
+          ],
+          "children": [
+           {
+            "cls": "View",
+            "desc": "이마트 예시해점 11/8(일) 카드결제",
+            "clickable": true,
+            "b": [
+             30,
+             760,
+             510,
+             880
+            ],
+            "children": [
+             {
+              "cls": "TextView",
+              "text": "이마트 예시해점"
+             },
+             {
+              "cls": "TextView",
+              "text": "11/8(일) 카드결제"
+             }
+            ]
+           },
+           {
+            "cls": "View",
+            "children": [
+             {
+              "cls": "View",
+              "clickable": true,
+              "b": [
+               520,
+               760,
+               790,
+               880
+              ],
+              "text": "19,460원",
+              "children": []
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

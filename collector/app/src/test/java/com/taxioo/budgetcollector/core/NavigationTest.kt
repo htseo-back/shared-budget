@@ -54,42 +54,42 @@ class NavigationTest {
     }
     @Test fun rowFinderSelectsCorrectAmountAndDateFromFixtures() {
         val lotte = Fixtures.load("lottemart-list")
-        val payment = Payment("test", 71290, "롯데마트", OffsetDateTime.parse("2026-01-10T18:30+09:00"))
+        val payment = Payment("test", 68480, "롯데마트", OffsetDateTime.parse("2026-01-10T18:30+09:00"))
         val row = RowFinder.find(lotte, "lottemart", payment)
         assertNotNull(row)
-        assertTrue("correct lotte row", row!!.row.texts().contains("71,290원") && row.target.label == "롯데마트 테스트점")
-        assertNull(RowFinder.find(lotte, "lottemart", payment.copy(amount = 112310)))
+        assertTrue("correct lotte row", row!!.row.texts().contains("68,480원") && row.target.label == "롯데마트 테스트점")
+        assertNull(RowFinder.find(lotte, "lottemart", payment.copy(amount = 104760)))
         assertNull(RowFinder.find(lotte, "lottemart", payment.copy(paidAt = payment.paidAt.plusDays(1))))
     }
     @Test fun amountAndTimeFromDifferentRowsDoNotMatch() {
         val rowA = ScreenNode(clickable = true, children = listOf(
-            ScreenNode(text = "롯데마트 테스트점"),
-            ScreenNode(text = "71,290원"),
+            ScreenNode(text = "롯데마트 테스트점"), ScreenNode(text = "결제"),
+            ScreenNode(text = "68,480원"),
             ScreenNode(text = "2026.01.10(토) 18:30:12")))
         val rowB = ScreenNode(clickable = true, children = listOf(
-            ScreenNode(text = "롯데마트 테스트점"),
-            ScreenNode(text = "112,310원"),
+            ScreenNode(text = "롯데마트 테스트점"), ScreenNode(text = "결제"),
+            ScreenNode(text = "104,760원"),
             ScreenNode(text = "2026.01.02(금) 18:30:12")))
         val root = ScreenNode(children = listOf(rowA, rowB))
-        val payment = Payment("test", 71290, "롯데마트", OffsetDateTime.parse("2026-01-10T18:30+09:00"))
+        val payment = Payment("test", 68480, "롯데마트", OffsetDateTime.parse("2026-01-10T18:30+09:00"))
 
         assertNull("다른 구매 행의 시간과 금액을 짝지으면 안 됨",
-            RowFinder.find(root, "lottemart", payment.copy(amount = 112310)))
+            RowFinder.find(root, "lottemart", payment.copy(amount = 104760)))
         assertSame("컨테이너가 아닌 일치하는 구매 행을 선택해야 함", rowA,
             RowFinder.find(root, "lottemart", payment)?.row)
     }
     @Test fun smallestMatchingNodeIsUsedAndWrongDateIsIgnored() {
-        val root = Fixtures.text(Fixtures.load("lottemart-list"), "112,310원", "71,290원")
-        val p = Payment("test", 71290, "롯데마트", OffsetDateTime.parse("2026-01-10T18:30+09:00"))
+        val root = Fixtures.text(Fixtures.load("lottemart-list"), "104,760원", "68,480원")
+        val p = Payment("test", 68480, "롯데마트", OffsetDateTime.parse("2026-01-10T18:30+09:00"))
         val row = RowFinder.find(root, "lottemart", p)
-        assertTrue("only selected row", row != null && row.row.nodes().count { it.label == "71,290원" } == 1)
+        assertTrue("only selected row", row != null && row.row.nodes().count { it.label == "68,480원" } == 1)
         val duplicate = ScreenNode(children = listOf(row!!.row, row.row))
         assertNull(RowFinder.find(duplicate, "lottemart", p))
     }
     @Test fun coordinateTargetCannotOverlapAnotherClickableControl() {
         val title = ScreenNode(text = "롯데마트", bounds = Bounds(0, 0, 100, 40))
         val button = ScreenNode(text = "삭제", clickable = true, bounds = Bounds(40, 0, 80, 40))
-        val row = ScreenNode(bounds = Bounds(0, 0, 200, 120), children = listOf(title, button,
+        val row = ScreenNode(bounds = Bounds(0, 0, 200, 120), children = listOf(title, button, ScreenNode(text = "결제"),
             ScreenNode(text = "100원"), ScreenNode(text = "2026.01.10(토) 18:30:00")))
         val p = Payment("test", 100, "롯데마트", OffsetDateTime.parse("2026-01-10T18:30+09:00"))
         assertFalse(SafeTap.coordinateAllowed(title, row))
@@ -208,7 +208,7 @@ class NavigationTest {
         val baemin = Recipes.forStore("baemin")
         val eats = Recipes.forStore("coupangeats")
         assertTrue("lotte sequence", lotte.map { it::class.simpleName } == listOf("Launch", "TapLabel", "WaitFor", "FindRow", "WaitFor", "ReadDetail"))
-        assertTrue("previous month only configured for lotte", (lotte[3] as Step.FindRow).previousMonth == Recipes.LOTTE_PREVIOUS)
+        assertTrue("previous month label for lotte", (lotte[3] as Step.FindRow).previousMonth == Recipes.LOTTE_PREVIOUS)
         assertEquals(listOf("마이쇼핑", "주문/배송내역"), naver.filterIsInstance<Step.TapLabel>().map { it.label })
         assertEquals(listOf(Step.Launch("com.sampleapp"), Step.TapLabel("하단탭바 주문내역탭"),
             Step.WaitFor("주문상세"), Step.FindRow(maxScrolls = 3), Step.WaitFor("주문일시"), Step.ReadDetail("결제방법")), baemin)

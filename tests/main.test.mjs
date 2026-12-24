@@ -273,7 +273,7 @@ test('양수 거래만 품목을 조회하고 view와 기기 상태를 전달한
   t.after(() => h.app.destroy());
   h.api.listPurchaseReceipts = async (ids) => { assert.deepEqual(ids, ['paid']); return h.state.receipts; };
   await h.app.start();
-  assert.deepEqual(h.view().receipts, { paid: receipt });
+  assert.deepEqual(h.view().receipts, { paid: { ...receipt, lines: [{ name: '시험 품목', photo: null }] } });
   assert.deepEqual(h.view().devices, [device]);
   await h.app.handlers.dismissReceipt('paid');
   assert.deepEqual(h.writes, [['dismiss', 'paid']]);
@@ -291,6 +291,138 @@ test('품목 읽기 실패는 장부를 그린 뒤 한 번만 알린다', async 
   assert.equal(h.view().transactions.length, 1);
   assert.deepEqual(h.events.slice(-2).map(([name]) => name), ['render', 'toast']);
   assert.equal(h.events.filter(([name]) => name === 'toast').length, 1);
+});
+
+const photoA = 'data:image/jpeg;base64,/9j/AA==';
+const photoB = 'data:image/jpeg;base64,/9j/BA==';
+const photoReceipt = (photoCount) => ({
+  source: 'emart', photoCount, lines: [
+    { lineNo: 1, kind: 'item', name: '시험 상품 가' },
+    { lineNo: 2, kind: 'discount', name: '시험 할인' },
+    { lineNo: 7, kind: 'item', name: '시험 상품 나' },
+  ],
+});
+
+test('품목을 먼저 그리고 사진이 있는 결제만 이어서 읽어 줄 번호에 맞춰 다시 그린다', async (t) => {
+  const h = harness({ state: {
+    transactions: [{ ...input, id: 'paid' }, { ...input, id: 'empty' }],
+    receipts: { paid: photoReceipt(1), empty: photoReceipt(0) },
+  } });
+  t.after(() => h.app.destroy());
+  const blocked = deferred();
+  const requests = [];
+  h.api.listPurchasePhotos = async (ids) => {
+    requests.push({ ids, view: h.view() });
+    return blocked.promise;
+  };
+  await h.app.start();
+  const first = h.view();
+  assert.deepEqual(requests, [{ ids: ['paid'], view: first }]);
+  assert.deepEqual(first.receipts.paid.lines.map(({ photo }) => photo), [null, null, null]);
+  assert.equal(first.receipts.empty.lines[0].photo, null);
+  blocked.resolve({ paid: { 7: photoA } });
+  await turn();
+  assert.deepEqual(h.view().receipts.paid.lines.map(({ photo }) => photo), [null, null, photoA]);
+  assert.equal(first.receipts.paid.lines[2].photo, null);
+  assert.equal(h.events.filter(([name]) => name === 'render').length, 2);
+  assert.equal(h.view().summary, first.summary);
+});
+
+test('사진을 읽는 중이거나 이미 읽었으면 재사용하고 개수가 바뀐 결제만 다시 읽는다', async (t) => {
+  const h = harness({ state: {
+    transactions: [{ ...input, id: 'a' }, { ...input, id: 'b' }],
+    receipts: { a: photoReceipt(1), b: photoReceipt(1) },
+  } });
+  t.after(() => h.app.destroy());
+  const first = deferred();
+  const requests = [];
+  h.api.listPurchasePhotos = async (ids) => {
+    requests.push(ids);
+    return requests.length === 1 ? first.promise : { a: { 1: photoB, 7: photoA } };
+  };
+  await h.app.start();
+  await h.app.handlers.refresh();
+  first.resolve({ a: { 1: photoA }, b: { 7: photoB } });
+  await turn();
+  await h.app.handlers.refresh();
+  assert.deepEqual(requests, [['a', 'b']]);
+  assert.equal(h.view().receipts.a.lines[0].photo, photoA);
+  assert.equal(h.view().receipts.b.lines[2].photo, photoB);
+  h.state.receipts.a = photoReceipt(2);
+  h.realtime();
+  await turn();
+  assert.deepEqual(requests, [['a', 'b'], ['a']]);
+  assert.deepEqual(h.view().receipts.a.lines.map(({ photo }) => photo), [photoB, null, photoA]);
+  assert.equal(h.view().receipts.b.lines[2].photo, photoB);
+  h.state.receipts.a = photoReceipt(0);
+  await h.app.handlers.refresh();
+  assert.equal(h.view().receipts.a.lines[0].photo, null);
+  assert.equal(requests.length, 2);
+});
+
+test('사진 읽기만 실패하면 장부와 품목을 유지하고 안내 없이 다음 조회에서 다시 시도한다', async (t) => {
+  const h = harness({ state: { transactions: [{ ...input, id: 'paid' }], receipts: { paid: photoReceipt(1) } } });
+  t.after(() => h.app.destroy());
+  h.api.listPurchasePhotos = async () => { throw new Error('사진 조회 실패'); };
+  await h.app.start();
+  await turn();
+  assert.equal(h.view().transactions.length, 1);
+  assert.equal(h.view().receipts.paid.lines[0].name, '시험 상품 가');
+  assert.equal(h.view().receipts.paid.lines[0].photo, null);
+  assert.deepEqual(h.events.map(([name]) => name), ['showLoading', 'render']);
+  h.api.listPurchasePhotos = async () => ({ paid: { 1: photoA } });
+  await h.app.handlers.refresh();
+  await turn();
+  assert.equal(h.view().receipts.paid.lines[0].photo, photoA);
+});
+
+test('결제일을 고쳐 다른 달에서 같은 결제를 봐도 이전 화면의 늦은 사진을 쓰지 않는다', async (t) => {
+  const h = harness({ state: { transactions: [{ ...input, id: 'paid' }], receipts: { paid: photoReceipt(1) } } });
+  t.after(() => h.app.destroy());
+  const blocked = deferred();
+  h.api.listPurchasePhotos = async () => blocked.promise;
+  await h.app.start();
+  h.state.transactions = [{ ...input, id: 'paid', paidOn: '2026-11-10' }];
+  h.api.listPurchasePhotos = async () => ({ paid: { 7: photoB } });
+  await h.app.handlers.changeMonth(-1);
+  await turn();
+  const count = h.events.length;
+  blocked.resolve({ paid: { 1: photoA } });
+  await turn();
+  assert.equal(h.events.length, count);
+  assert.equal(h.view().period.start, '2026-11-01');
+  assert.deepEqual(h.view().receipts.paid.lines.map(({ photo }) => photo), [null, null, photoB]);
+});
+
+test('로그아웃하면 사진을 비우고 재로그인해도 앞 세션의 늦은 응답을 무시한다', async (t) => {
+  const h = harness({ state: { transactions: [{ ...input, id: 'paid' }], receipts: { paid: photoReceipt(1) } } });
+  t.after(() => h.app.destroy());
+  const blocked = deferred();
+  let calls = 0;
+  h.api.listPurchasePhotos = async () => {
+    calls += 1;
+    if (calls === 2) return blocked.promise;
+    return { paid: { 1: calls === 1 ? photoA : photoB } };
+  };
+  const login = () => h.app.handlers.signIn({ email: 'one@example.invalid', password: 'test' });
+  await h.app.start();
+  await turn();
+  assert.equal(h.view().receipts.paid.lines[0].photo, photoA);
+  await h.app.handlers.signOut();
+  await login();
+  assert.equal(h.view().receipts.paid.lines[0].photo, null);
+  assert.equal(calls, 2);
+  h.state.session = null;
+  h.auth('SIGNED_OUT', null);
+  await h.app.handlers.refresh();
+  assert.equal(h.events.at(-1)[0], 'showLogin');
+  await login();
+  await turn();
+  blocked.resolve({ paid: { 1: photoA } });
+  await turn();
+  assert.equal(h.view().receipts.paid.lines[0].photo, photoB);
+  assert.equal(calls, 3);
+  assert.equal(h.events.some(([name]) => name === 'toast'), false);
 });
 
 test('기기 종류를 전달하고 생략하면 card를 사용한다', async (t) => {

@@ -12,7 +12,7 @@ import org.junit.Test
 class PolicyPayloadTest {
     private val now = Instant.parse("2026-01-10T11:00:00Z")
     private val policy = AttemptPolicy(Clock.fixed(now, ZoneOffset.UTC))
-    private val payment = Payment("test", 71290, "롯데마트", OffsetDateTime.ofInstant(now.minusSeconds(600), ZoneOffset.UTC))
+    private val payment = Payment("test", 68480, "롯데마트", OffsetDateTime.ofInstant(now.minusSeconds(600), ZoneOffset.UTC))
     private val status = StoreStatus(true, StoreState.OK)
     @Test fun deviceLockBackoffLastsOneHour() {
         assertTrue(policy.deviceReady(null))
@@ -22,20 +22,20 @@ class PolicyPayloadTest {
         assertTrue(policy.deviceReady(now.minus(Duration.ofMinutes(61))))
     }
     @Test fun expiredPaymentsOnlyCountAsUnreadableAfterAnAttempt() {
-        val expiredAt = now.minus(Duration.ofDays(3)).minusSeconds(1)
+        val expiredAt = now.minus(Duration.ofDays(35)).minusSeconds(1)
         assertTrue(policy.expired(expiredAt))
         assertFalse(policy.unreadable(expiredAt, 0))
         assertTrue(policy.unreadable(expiredAt, 1))
-        assertFalse(policy.unreadable(now.minus(Duration.ofDays(3)), 1))
+        assertFalse(policy.unreadable(now.minus(Duration.ofDays(35)), 1))
         assertFalse(policy.unreadable(payment.paidAt.toInstant(), 1))
     }
-    @Test fun minimumDelayCooldownAndThreeDayLimit() {
+    @Test fun minimumDelayCooldownAndThirtyFiveDayLimit() {
         assertTrue(policy.eligible(payment, status, null))
         assertFalse(policy.eligible(payment.copy(paidAt = payment.paidAt.plusSeconds(1)), status, null))
         assertFalse(policy.eligible(payment.copy(paidAt = payment.paidAt.plusHours(1)), status, null))
         assertFalse(policy.eligible(payment, status, now.minusSeconds(3599)))
         assertTrue(policy.eligible(payment, status, now.minusSeconds(3600)))
-        val old = payment.copy(paidAt = OffsetDateTime.ofInstant(now.minus(Duration.ofDays(3)), ZoneOffset.UTC))
+        val old = payment.copy(paidAt = OffsetDateTime.ofInstant(now.minus(Duration.ofDays(35)), ZoneOffset.UTC))
         assertTrue(policy.eligible(old, status, null))
         assertFalse(policy.expired(old))
         assertTrue(policy.expired(old.copy(paidAt = old.paidAt.minusSeconds(1))))
@@ -86,7 +86,7 @@ class PolicyPayloadTest {
     @Test fun receiptPayloadContainsOnlyAllowedFieldsAndHashedIdentity() {
         val expected = setOf("source", "store_label", "purchased_at", "items_total", "discount_total", "delivery_fee", "adjust_total", "paid_amount", "receipt_key", "lines")
         val lineFields = setOf("line_no", "kind", "name", "unit_price", "quantity", "amount", "applies_to")
-        for (source in listOf("lottemart", "naverpay", "baemin", "coupangeats", "coupang", "gmarket")) {
+        for (source in listOf("lottemart", "emart", "naverpay", "baemin", "coupangeats", "coupang", "gmarket")) {
             val receipt = Fixtures.receipt(source)
             val payload = Payloads.receipt(receipt)
             assertTrue("receipt keys", payload.keys().asSequence().toSet() == expected)
@@ -125,13 +125,13 @@ class PolicyPayloadTest {
                 if (!shop.supported) assertTrue(row.getString("state") == StoreState.NOT_READY)
             }
             val decoded = JSONObject(compact)
-            assertTrue("json round trip", decoded.getJSONObject("stores").length() == 8)
+            assertTrue("json round trip", decoded.getJSONObject("stores").length() == 9)
             assertEquals("flag round trip", screenLocked, decoded.get("screen_locked"))
         }
     }
     @Test fun statusDefaultsAndDisabledStoresAreAccurate() {
         val payload = Payloads.status("0.1.0", 0, 0, emptyMap(), screenLocked = false).getJSONObject("stores")
-        for (source in listOf("lottemart", "naverpay", "baemin", "coupangeats", "coupang", "gmarket", "11st")) {
+        for (source in listOf("lottemart", "emart", "naverpay", "baemin", "coupangeats", "coupang", "gmarket", "11st")) {
             assertTrue(payload.getJSONObject(source).getString("state") == StoreState.DISABLED)
             assertFalse(payload.getJSONObject(source).getBoolean("enabled"))
         }

@@ -15,7 +15,7 @@ class ApiTest : StoreFixture() {
     private val now = today().atTime(12, 0)
     private val api by lazy {
         Api(store, {
-            obj("version" to "1.0", "notification_access" to access, "post_notifications" to true,
+            obj("version" to "1.1", "notification_access" to access, "post_notifications" to true,
                 "calendar_permission" to false, "sms_permission" to true)
         }, installed = { it == pkg }, requestSync = { syncs++ },
             refreshWork = { force, from -> refreshes.add(force to from) },
@@ -50,8 +50,10 @@ class ApiTest : StoreFixture() {
         val status = call("GET", "/api/status")
         assertEquals(setOf("version", "setup_done", "connected", "host", "start_date", "pending", "sent_count",
             "last_sent_at", "last_error", "retry_blocked", "review_count", "held_count", "card_count",
-            "work_synced_at", "last_captured_at", "hidden_count", "notification_access", "post_notifications",
-            "calendar_permission", "sms_permission"), status.keys().asSequence().toSet())
+            "chosen_count", "memory_count", "work_synced_at", "last_captured_at", "hidden_count",
+            "notification_access", "post_notifications", "calendar_permission", "sms_permission"), status.keys().asSequence().toSet())
+        assertEquals(0, status.getInt("chosen_count"))
+        assertEquals(0, status.getInt("memory_count"))
         assertFalse(status.getBoolean("setup_done"))
         assertEquals(today().withDayOfMonth(1).toString(), status.getString("start_date"))
         val connected = call("PUT", "/api/connection", obj("code" to code()))
@@ -115,6 +117,58 @@ class ApiTest : StoreFixture() {
         assertEquals(1, call("POST", "/api/evening").getInt("review_count"))
         assertEquals(1, evenings)
         assertEquals(1, store.reviewCount())
+    }
+
+    @Test fun undoAndResetSyncOnceAndReportRemainingChoicesAndShops() {
+        store = Store(file) { now }
+        store.saveCard(card())
+        val id = store.ingest(notice("", "테스트가게"), "sms", now).paymentId!!
+        val choice = obj("share" to "shared", "remember" to true)
+        val chosen = call("PUT", "/api/payments/$id", choice)
+        val kept = call("POST", "/api/payments/undo", obj("id" to id))
+        assertEquals(chosen.keys().asSequence().toSet(), kept.keys().asSequence().toSet())
+        assertEquals("rule", kept.getString("by"))
+        assertEquals("memory", kept.getString("rule"))
+        assertEquals(0, call("GET", "/api/status").getInt("chosen_count"))
+        assertEquals(1, call("GET", "/api/status").getInt("memory_count"))
+        reject("POST", "/api/payments/undo", obj("id" to id, "forget" to true).toString(), 404)
+        val shopsOnly = call("POST", "/api/payments/reset")
+        assertEquals(0, shopsOnly.getInt("payments"))
+        assertEquals(1, shopsOnly.getInt("shops"))
+        assertEquals("held", call("GET", "/api/payments").getJSONArray("items").objects().single().getString("share"))
+
+        call("PUT", "/api/payments/$id", choice)
+        val forgotten = call("POST", "/api/payments/undo", obj("id" to id, "forget" to true))
+        assertEquals("held", forgotten.getString("share"))
+        assertEquals(0, call("GET", "/api/status").getInt("memory_count"))
+        call("PUT", "/api/payments/$id", choice)
+        val reset = call("POST", "/api/payments/reset")
+        assertEquals(setOf("payments", "shops"), reset.keys().asSequence().toSet())
+        assertEquals(1, reset.getInt("payments"))
+        assertEquals(1, reset.getInt("shops"))
+        val empty = call("POST", "/api/payments/reset")
+        assertEquals(0, empty.getInt("payments"))
+        assertEquals(0, empty.getInt("shops"))
+    }
+
+    @Test fun invalidUndoAndResetRequestsLeaveChoicesAndMemoryUntouched() {
+        store.saveCard(card())
+        val id = store.ingest(notice(""), "sms", now).paymentId!!
+        store.updatePayment(id, "shared", remember = true)
+        val before = file.readText()
+        val undo = "/api/payments/undo"
+        val reset = "/api/payments/reset"
+        for (body in listOf(null, "{}", """{"id":null}""", """{"id":"$id"}""", """{"id":true}""",
+            """{"id":0}""", """{"id":-1}""", """{"id":1.5}""", """{"id":9223372036854775808}""",
+            """{"id":$id,"forget":1}""", """{"id":$id,"forget":"false"}""", """{"id":$id,"forget":null}""",
+            """{"id":$id,"remember":true}""")) {
+            reject("POST", undo, body)
+        }
+        reject("POST", undo, obj("id" to Long.MAX_VALUE).toString(), 404)
+        reject("POST", reset, obj("id" to id).toString())
+        reject("PUT", undo, """{"share":"personal"}""", 404)
+        reject("PUT", reset, """{"share":"personal"}""", 404)
+        assertEquals(before, file.readText())
     }
 
     @Test fun explicitRetryUnblocksOneAttemptAndAnotherClientErrorBlocksAgain() {
@@ -181,7 +235,8 @@ class ApiTest : StoreFixture() {
     @Test fun allRoutesRejectMalformedJsonWithoutLeakingItOrSchedulingWork() {
         for (route in listOf("GET /api/status", "GET /api/cards", "POST /api/cards", "PUT /api/cards/1",
             "DELETE /api/cards/1", "POST /api/cards/unknown/forget", "GET /api/payments?days=45",
-            "PUT /api/payments/1", "GET /api/rules", "PUT /api/rules", "POST /api/memory/forget",
+            "PUT /api/payments/1", "POST /api/payments/reset", "POST /api/payments/undo",
+            "GET /api/rules", "PUT /api/rules", "POST /api/memory/forget",
             "POST /api/evening", "PUT /api/start", "PUT /api/connection", "DELETE /api/connection",
             "POST /api/retry", "GET /api/sources", "PUT /api/sources", "GET /api/import",
             "POST /api/import", "DELETE /api/import")) {

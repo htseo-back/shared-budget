@@ -14,18 +14,18 @@ class ParserTest {
     @Test fun lotteExpectedLinesAndTotals() {
         val r = Fixtures.receipt("lottemart")
         assertTrue("store and time", r.storeLabel == "롯데마트 테스트점" && r.purchasedAt == OffsetDateTime.parse("2026-01-10T18:30+09:00"))
-        assertTrue("totals", listOf(r.itemsTotal, r.discountTotal, r.deliveryFee, r.adjustTotal, r.paidAmount) == listOf(94960, 23667, 0, -3, 71290))
+        assertTrue("totals", listOf(r.itemsTotal, r.discountTotal, r.deliveryFee, r.adjustTotal, r.paidAmount) == listOf(90480, 21994, 0, -6, 68480))
         assertTrue("sequential line numbers", r.lines.map { it.lineNo } == (1..11).toList())
         val items = r.lines.filter { it.kind == "item" }
-        assertTrue("exact item names", items.map { it.name } == listOf("한우 불고기", "고당도 감귤 2kg", "양념 소불고기 세트", "부추 오리주물럭", "재사용 봉투 (테스트구)", "꿀 유자차", "레몬생강차"))
-        assertTrue("item amounts", items.map { it.amount } == listOf(12900, 12990, 25800, 22980, 490, 9900, 9900))
+        assertTrue("exact item names", items.map { it.name } == listOf("달빛 불고기", "새벽 감귤 2kg", "예시 양념고기 세트", "구름 오리볶음", "재사용 봉투 (테스트구)", "별빛 유자차", "예시 레몬차"))
+        assertTrue("item amounts", items.map { it.amount } == listOf(12300, 13400, 24500, 21960, 520, 8900, 8900))
         assertTrue("unit prices and quantities", items.all { it.unitPrice == it.amount && it.quantity == 1 })
         val discounts = r.lines.filter { it.kind == "discount" }
         assertTrue("discount names", discounts.map { it.name } == listOf("L_할인 40%", "할인쿠폰 15%", "M+N 1+1덤"))
         assertTrue("discount references", discounts.map { it.appliesTo } == listOf(3, 5, 8))
-        assertTrue("discount amounts", discounts.map { it.amount } == listOf(-10320, -3447, -9900))
-        assertTrue("rounding line", r.lines.last().kind == "adjust" && r.lines.last().amount == -3 && r.lines.last().name == "단수할인")
-        assertTrue("first numeric identity", r.rawKey == "00000000000000000000071290")
+        assertTrue("discount amounts", discounts.map { it.amount } == listOf(-9800, -3294, -8900))
+        assertTrue("rounding line", r.lines.last().kind == "adjust" && r.lines.last().amount == -6 && r.lines.last().name == "단수할인")
+        assertTrue("first numeric identity", r.rawKey == "00000000000000000000068480")
         assertTrue("receipt redacted", r.toString() == "Receipt(redacted)" && r.lines.all { it.toString() == "ReceiptLine(redacted)" })
     }
     @Test fun naverExpectedLinesAndTotalsExcludingAdvertising() {
@@ -41,12 +41,12 @@ class ParserTest {
         assertTrue("ad prices absent", r.lines.none { it.amount == 26750 || it.amount == 33440 || it.amount == 3500 })
     }
     @Test fun allParsersRejectOneWonMismatches() {
-        for ((source, old, new) in listOf(Triple("lottemart", "71,290", "71,291"), Triple("naverpay", "11,950원", "11,951원"),
+        for ((source, old, new) in listOf(Triple("lottemart", "68,480", "68,481"), Triple("naverpay", "11,950원", "11,951원"),
             Triple("baemin", "9,800원", "9,801원"), Triple("coupangeats", "21,860원", "21,861원"))) {
             val root = Fixtures.text(Fixtures.load("$source-detail"), old, new)
             assertTrue("changed paid total rejected", Recipes.parser(source)!!.parse(root) == null)
         }
-        for ((source, old, new) in listOf(Triple("lottemart", "합    계                 94,960", "합    계                 94,961"),
+        for ((source, old, new) in listOf(Triple("lottemart", "합    계                 90,480", "합    계                 90,481"),
             Triple("naverpay", "16,610원", "16,611원"), Triple("baemin", "14,900원", "14,901원"),
             Triple("coupangeats", "30,000원", "30,001원"))) {
             assertTrue("changed item total rejected", Recipes.parser(source)!!.parse(Fixtures.text(Fixtures.load("$source-detail"), old, new)) == null)
