@@ -2,6 +2,7 @@ package com.taxioo.budgetcollector
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
+import android.app.KeyguardManager
 import android.content.Intent
 import android.graphics.Path
 import android.os.Build
@@ -14,7 +15,8 @@ import com.taxioo.budgetcollector.core.*
 import java.time.OffsetDateTime
 import kotlin.random.Random
 
-class CollectionResult(val receipt: Receipt? = null, val state: String = StoreState.LAYOUT, val screenLocked: Boolean = false)
+class CollectionResult(val receipt: Receipt? = null, val state: String = StoreState.LAYOUT,
+    val screenLocked: Boolean = false, val dateMissing: Boolean = false)
 class WorkCollectionResult(val days: List<WorkDay>? = null, val state: String = StoreState.LAYOUT, val screenLocked: Boolean = false)
 class CollectorService : AccessibilityService() {
     companion object {
@@ -42,6 +44,12 @@ class CollectorService : AccessibilityService() {
         run = task
         task.prepare()
     }
+    fun collectShopTest(source: String, done: (CollectionResult) -> Unit) {
+        if (run != null || !hasShopTest(source)) { done(CollectionResult()); return }
+        val task = RecipeRun(null, source, dryRun = true, done = done)
+        run = task
+        task.prepare()
+    }
     fun readyToCollect(wakeId: Long) { run?.takeIf { it.wakeId == wakeId }?.start() }
     fun wakeFailed(wakeId: Long) { run?.takeIf { it.wakeId == wakeId }?.cancel(screenLocked = true) }
     fun collectWorkDays(done: (WorkCollectionResult) -> Unit) {
@@ -51,11 +59,13 @@ class CollectorService : AccessibilityService() {
         task.prepare()
     }
     private inner class RecipeRun(
-        val payment: Payment, val source: String, val dryRun: Boolean, val done: (CollectionResult) -> Unit,
+        val payment: Payment?, val source: String, val dryRun: Boolean, val done: (CollectionResult) -> Unit,
     ) : ActiveRun {
         override val wakeId = SystemClock.elapsedRealtimeNanos()
         private val store = Store(this@CollectorService)
-        private val connection = store.connection()
+        private val connection = if (payment != null) store.connection() else null
+        private val orderRoute = hasShopTest(source)
+        private val limit = Recipes.maxRunMs(source)
         private val steps = Recipes.forStore(source)
         private val packageName = StoreMatcher.shop(source).packageName
         private val buffer = DetailBuffer(source)
@@ -69,11 +79,20 @@ class CollectorService : AccessibilityService() {
         private var scrolls = 0
         private var previousMonth = false
         private var closedPopups = 0
+        private var retriedShortcut = false
+        private var repeatedTaps = 0
+        private var selectedAt: OffsetDateTime? = null
         private val timeout = Runnable { finish(CollectionResult()) }
         private val tick = Runnable { advance() }
         fun prepare() {
-            handler.postDelayed(timeout, Recipes.MAX_RUN_MS - 500)
+            handler.postDelayed(timeout, limit - 500)
             try {
+                // The manual test starts in the foreground. Avoid WakeActivity's persistent wake state.
+                if (payment == null) {
+                    if (getSystemService(KeyguardManager::class.java).isKeyguardLocked) cancel(screenLocked = true)
+                    else start()
+                    return
+                }
                 startActivity(Intent(this@CollectorService, WakeActivity::class.java)
                     .putExtra(WAKE_ID, wakeId).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             } catch (_: Exception) { finish(CollectionResult()) }
@@ -81,21 +100,28 @@ class CollectorService : AccessibilityService() {
         override fun cancel(screenLocked: Boolean) = finish(CollectionResult(screenLocked = screenLocked))
         override fun start() {
             if (started || ended) return
-            if (!allowed()) { finish(CollectionResult()); return }
+            if (!allowed()) { finish(CollectionResult(state = StoreState.DISABLED)); return }
             // Count only after waking unlocked, before opening the shop.
-            store.attempted(payment, source)
+            if (payment != null) store.attempted(payment, source)
             started = true
             handler.postDelayed(tick, 800)
         }
-        private fun allowed(): Boolean = store.enabled(source) && connection != null &&
-            store.connection()?.let { it.url == connection.url && it.key == connection.key && it.token == connection.token } == true
+        private fun allowed(): Boolean {
+            if (!store.enabled(source)) return false
+            if (payment == null) return dryRun && orderRoute
+            return connection != null &&
+                store.connection()?.let { it.url == connection.url && it.key == connection.key && it.token == connection.token } == true
+        }
         private fun snapshot(): ScreenSnapshot? {
             val root = rootInActiveWindow ?: return null
             if (root.packageName?.toString() != packageName) {
                 @Suppress("DEPRECATION") root.recycle()
                 return null
             }
-            return ScreenSnapshot.read(root)
+            val step = steps.getOrNull(index)
+            return ScreenSnapshot.read(root, detailSource = source.takeIf {
+                orderRoute && (step is Step.WaitFor && step.text == Recipes.ORDER_DETAIL || step is Step.ReadDetail)
+            })
         }
         private fun later(delay: Long = 400) { handler.removeCallbacks(tick); handler.postDelayed(tick, delay) }
         private fun afterTap() = Random.nextLong(Recipes.MIN_TAP_DELAY_MS, Recipes.MAX_TAP_DELAY_MS + 1)
@@ -112,7 +138,7 @@ class CollectorService : AccessibilityService() {
         }
         private fun advance() {
             if (ended) return
-            if (!allowed() || SystemClock.elapsedRealtime() - startedAt >= Recipes.MAX_RUN_MS - 500) { finish(CollectionResult()); return }
+            if (!allowed() || SystemClock.elapsedRealtime() - startedAt >= limit - 500) { finish(CollectionResult()); return }
             try {
                 when (val step = steps.getOrNull(index)) {
                     is Step.Launch -> {
@@ -124,10 +150,12 @@ class CollectorService : AccessibilityService() {
                     null -> finish(CollectionResult())
                     else -> snapshot().use { shot ->
                         if (shot == null) { waiting(null, ""); return@use }
+                        if (orderRoute) { advanceOrder(shot, step); return@use }
+                        val payment = this.payment ?: return@use finish(CollectionResult())
                         when (step) {
                             is Step.TapLabel -> {
                                 val target = labelTarget(shot.root, step.label)
-                                if (target != null && tap(shot, target, shot.root)) next()
+                                if (target != null && tap(shot, target, shot.root) { labelTarget(it, step.label) }) next()
                                 else if (!closePopup(shot)) waiting(shot.root, step.label)
                             }
                             is Step.WaitFor -> {
@@ -136,11 +164,13 @@ class CollectorService : AccessibilityService() {
                             }
                             is Step.FindRow -> {
                                 val match = RowFinder.find(shot.root, source, payment)
-                                if (match != null && tap(shot, match.target, match.row, matchPayment = true)) next()
+                                if (match != null && tap(shot, match.target, match.row, match = match)) next()
                                 else if (scrolls < step.maxScrolls && scroll(shot)) { scrolls++; later(afterTap()) }
                                 else if (step.previousMonth != null && !previousMonth) {
                                     val target = labelTarget(shot.root, step.previousMonth)
-                                    if (target != null && tap(shot, target, shot.root)) { previousMonth = true; scrolls = 0; later(afterTap()) }
+                                    if (target != null && tap(shot, target, shot.root) { labelTarget(it, step.previousMonth) }) {
+                                        previousMonth = true; scrolls = 0; later(afterTap())
+                                    }
                                     else waiting(shot.root, "")
                                 } else waiting(shot.root, "")
                             }
@@ -164,41 +194,200 @@ class CollectorService : AccessibilityService() {
                 }
             } catch (_: Exception) { finish(CollectionResult()) }
         }
+        /**
+         * A WebView draws its buttons before they react, so an accepted tap can do nothing.
+         * While the previous page is still open, go back to the step that taps it; that step checks its target again.
+         */
+        private fun repeatTap(root: ScreenNode): Boolean {
+            if (repeatedTaps >= 2 || SystemClock.elapsedRealtime() - stepAt < Recipes.WEB_REPEAT_MS) return false
+            val back = ShopNavigation.repeatStep(root, source, steps, index) ?: return false
+            repeatedTaps++
+            index = back; stepAt = SystemClock.elapsedRealtime(); scrolls = 0
+            later()
+            return true
+        }
+        /** Ads and event notices can appear over any page. While one is open, touch nothing but its close button. */
+        private fun closeShopPopup(shot: ScreenSnapshot, step: Step): Boolean {
+            val root = shot.root
+            val ad = ShopNavigation.adArea(root, source)
+            // The native Coupang start-up ad is closed by its own step below.
+            if (isDateOnlyShop(source) && ad == null || !ShopNavigation.popupPresent(root, source)) return false
+            val close = ShopNavigation.popupClose(root, source)
+            if (closedPopups < 3 && close != null && tap(shot, close, ad ?: root, touch = true, overlay = ad != null) {
+                    ShopNavigation.popupClose(it, source) }) {
+                closedPopups++
+                later(Recipes.WEB_SETTLE_MS)
+            } else waiting(root, (step as? Step.TapLabel)?.label ?: Recipes.ORDER_LIST)
+            return true
+        }
+        private fun advanceOrder(shot: ScreenSnapshot, step: Step) {
+            val root = shot.root
+            if (step !is Step.ReadDetail && closeShopPopup(shot, step)) return
+            if (repeatTap(root)) return
+            when (step) {
+                is Step.TapLabel -> {
+                    if (step.label == Recipes.COUPANG_TAB && ShopNavigation.popupPresent(root, source)) {
+                        val close = ShopNavigation.popupClose(root, source)
+                        if (closedPopups < 2 && close != null && tap(shot, close, root) { ShopNavigation.popupClose(it, source) }) {
+                            closedPopups++
+                            later(afterTap())
+                        } else waiting(root, step.label)
+                        return
+                    }
+                    if (step.label == Recipes.NAVER_TAB && ShopNavigation.naverMy(root)) { next(400); return }
+                    val target = ShopNavigation.target(root, source, step.label)
+                    // All bottom tabs and the Naver Compose shortcut use native clicks.
+                    if (target != null && tap(shot, target, root, touch = ShopNavigation.needsTouch(step.label)) {
+                            ShopNavigation.target(it, source, step.label) }) next()
+                    else waiting(root, step.label)
+                }
+                Step.VerifyOrderList -> {
+                    if (ShopNavigation.orderList(root, source)) {
+                        if (!isDateOnlyShop(source)) repeatedTaps = 0
+                        next(Recipes.WEB_SETTLE_MS)
+                        return
+                    }
+                    val state = policy.classify(root, "")
+                    if (state == StoreState.LOGIN || state == StoreState.BLOCKED) {
+                        finish(CollectionResult(state = state)); return
+                    }
+                    // Allow a WebView to settle before recovering from the promotion-page redirect.
+                    if (source == "coupang" && !retriedShortcut && SystemClock.elapsedRealtime() - stepAt >= 5000) {
+                        snapshot().use { fresh ->
+                            if (fresh == null) { waiting(null, ""); return@use }
+                            if (ShopNavigation.orderList(fresh.root, source)) { next(Recipes.WEB_SETTLE_MS); return@use }
+                            if (!performGlobalAction(GLOBAL_ACTION_BACK)) { finish(CollectionResult()); return@use }
+                            retriedShortcut = true
+                            index-- // only the 주문내역 shortcut
+                            stepAt = SystemClock.elapsedRealtime()
+                            later(afterTap())
+                        }
+                    } else waiting(root, Recipes.ORDER_LIST)
+                }
+                is Step.FindRow -> findOrder(shot, step)
+                Step.OpenCoupangDetail -> {
+                    val label = Recipes.COUPANG_OPEN_DETAIL
+                    val target = ShopNavigation.target(root, source, label)
+                    if (target != null) {
+                        if (tap(shot, target, root) { ShopNavigation.target(it, source, label) }) next()
+                        else waiting(root, label)
+                    } else if (scrolls < 5 && scroll(shot)) { scrolls++; later(afterTap()) }
+                    else waiting(root, label)
+                }
+                is Step.WaitFor -> {
+                    if (ShopNavigation.title(root, source, step.text)) {
+                        next(if (isDateOnlyShop(source)) 400 else Recipes.WEB_SETTLE_MS)
+                    } else waiting(root, step.text, step.timeoutMs)
+                }
+                is Step.ReadDetail -> {
+                    // The complete WebView includes clipped items. Never buffer address fields.
+                    if (!ShopNavigation.title(root, source, Recipes.ORDER_DETAIL) ||
+                        root.nodes().none { it.label == step.untilText ||
+                            source == "11st" && compact(it.label).startsWith(compact(step.untilText)) }) {
+                        waiting(root, step.untilText); return
+                    }
+                    val receipt = Recipes.parser(source)?.parse(root)
+                    val selected = selectedAt ?: return finish(CollectionResult())
+                    if (receipt == null || !sameOrderDate(selected, receipt.purchasedAt) ||
+                        payment != null && !PaymentMatcher.matches(receipt, payment)) {
+                        finish(CollectionResult()); return
+                    }
+                    Diagnostics.step(index + 1, true)
+                    finish(CollectionResult(receipt, StoreState.OK))
+                }
+                else -> finish(CollectionResult())
+            }
+        }
+        private fun sameOrderDate(selected: OffsetDateTime, actual: OffsetDateTime): Boolean {
+            // The local test has no payment from which to infer the year of an old Naver order.
+            if (source == "naverpay" && payment == null)
+                return selected.month == actual.month && selected.dayOfMonth == actual.dayOfMonth
+            return actual.toLocalDate() == selected.toLocalDate()
+        }
+        private fun findOrder(shot: ScreenSnapshot, step: Step.FindRow) {
+            val root = shot.root
+            val orders = RowFinder.orders(root, source)
+            if (orders == null || !ShopNavigation.orderList(root, source)) {
+                waiting(root, Recipes.ORDER_LIST); return
+            }
+            if (source == "11st" && orders.empty && selectedAt == null) {
+                if (payment == null) Diagnostics.step(index + 1, true)
+                finish(CollectionResult(dateMissing = true))
+                return
+            }
+            if (payment != null && !orders.contains(payment)) {
+                // Only a successfully read, descending list can prove absence. A scroll failure
+                // or a scroll budget exhausted before reaching that date proves nothing.
+                val list = ShopNavigation.listContainer(root, source)
+                val atEnd = list?.let { shot.native(it) }?.actionList?.none {
+                    it.id == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+                } == true
+                if (selectedAt == null && orders.confirmsMissing(payment, atEnd)) {
+                    finish(CollectionResult(dateMissing = true))
+                } else if (scrolls < step.maxScrolls && scroll(shot)) { scrolls++; later(afterTap()) }
+                else waiting(root, Recipes.ORDER_LIST)
+                return
+            }
+            // Never scroll past an ambiguous date to make a second order disappear.
+            val match = orders.select(payment) ?: return finish(CollectionResult())
+            if (selectedAt != null && selectedAt != match.purchasedAt) return finish(CollectionResult())
+            selectedAt = match.purchasedAt
+            if (ShopNavigation.rowVisible(root, source, match.target)) {
+                // Web buttons accept ACTION_CLICK but ignore it.
+                if (tap(shot, match.target, match.row, match = match, touch = true)) next() else waiting(root, Recipes.ORDER_LIST)
+            } else if (scrolls < step.maxScrolls && scroll(shot)) { scrolls++; later(afterTap()) }
+            else waiting(root, Recipes.ORDER_LIST)
+        }
         private fun labelTarget(root: ScreenNode, label: String): ScreenNode? = SafeTap.labelTarget(root, label)
         private fun closePopup(shot: ScreenSnapshot): Boolean {
             if (closedPopups >= 2) return false
-            val node = shot.root.nodes().firstOrNull { SafeTap.popupClose(it, shot.root) } ?: return false
-            if (!tap(shot, node, shot.root)) return false
+            fun close(root: ScreenNode) = root.nodes().firstOrNull { !SafeTap.adClose(it) && SafeTap.popupClose(it, root) }
+            val node = close(shot.root) ?: return false
+            if (!tap(shot, node, shot.root, select = ::close)) return false
             closedPopups++; later(afterTap()); return true
         }
-        private fun tap(shot: ScreenSnapshot, target: ScreenNode, row: ScreenNode, matchPayment: Boolean = false): Boolean {
-            if (!SafeTap.allowed(target, shot.root)) return false
+        private fun tap(shot: ScreenSnapshot, target: ScreenNode, row: ScreenNode, match: RowMatch? = null, touch: Boolean = false,
+                        overlay: Boolean = false, select: ((ScreenNode) -> ScreenNode?)? = null): Boolean {
+            if (!SafeTap.onScreen(target, shot.root) || !SafeTap.allowed(target, shot.root)) return false
             val path = shot.path(target) ?: return false
             val rowPath = shot.path(row) ?: return false
             // Re-read before the action: a changed label/overlay must not reuse a stale target.
             return snapshot().use { fresh ->
                 val node = fresh?.at(path) ?: return@use false
                 val parent = fresh.at(rowPath) ?: return@use false
-                if (node.label != target.label || node.clickable != target.clickable || !SafeTap.allowed(node, fresh.root)) return@use false
-                if (matchPayment) {
-                    val matched = RowFinder.find(fresh.root, source, payment) ?: return@use false
+                if (node.label != target.label || node.clickable != target.clickable || node.viewId != target.viewId ||
+                    node.bounds != target.bounds || !SafeTap.onScreen(node, fresh.root) || !SafeTap.allowed(node, fresh.root))
+                    return@use false
+                if (select != null && select(fresh.root) !== node) return@use false
+                if (match != null) {
+                    val matched = if (orderRoute) {
+                        if (!isDateOnlyShop(source) && ShopNavigation.popupPresent(fresh.root, source) ||
+                            !ShopNavigation.orderList(fresh.root, source) ||
+                            !ShopNavigation.rowVisible(fresh.root, source, node)) return@use false
+                        RowFinder.orders(fresh.root, source)?.select(payment)
+                    } else payment?.let { RowFinder.find(fresh.root, source, it) }
+                    if (matched == null || match.purchasedAt != matched.purchasedAt) return@use false
                     // Baemin orders share a flat container; only the exact matched detail button identifies the order.
                     if (matched.target !== node || (source != "baemin" && matched.row !== parent)) return@use false
                 }
                 val native = fresh.native(node) ?: return@use false
                 if (!native.isVisibleToUser || !native.isEnabled) return@use false
-                if (node.clickable) return@use native.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                if (!SafeTap.coordinateAllowed(node, parent)) return@use false
                 val bounds = node.bounds ?: return@use false
                 val metrics = resources.displayMetrics
                 if (bounds.x !in 0 until metrics.widthPixels || bounds.y !in 0 until metrics.heightPixels) return@use false
+                if (node.clickable && !touch) return@use native.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                // An ad covers the page behind it; its row is then the whole ad.
+                if (!SafeTap.coordinateAllowed(node, parent, if (overlay) parent else fresh.root)) return@use false
                 val pathGesture = Path().apply { moveTo(bounds.x.toFloat(), bounds.y.toFloat()) }
                 dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(pathGesture, 0, 60)).build(), null, null)
             }
         }
         private fun scroll(shot: ScreenSnapshot): Boolean {
-            val node = shot.root.nodes().lastOrNull { it.scrollable && !it.checkable && !it.editable && shot.native(it)?.isVisibleToUser == true } ?: return false
-            return shot.native(node)?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
+            val node = if (orderRoute) ShopNavigation.scrollContainer(shot.root, source, steps[index])
+                else shot.root.nodes().lastOrNull { it.scrollable && !it.checkable && !it.editable && it.visible }
+            val native = node?.let { shot.native(it) } ?: return false
+            return native.isVisibleToUser && native.isEnabled && native.isScrollable &&
+                native.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
         }
         fun finish(result: CollectionResult) {
             if (ended) return
@@ -206,7 +395,10 @@ class CollectorService : AccessibilityService() {
             handler.removeCallbacks(tick); handler.removeCallbacks(timeout)
             buffer.clear()
             eatsBuffer?.clear()
-            if (result.receipt == null) Diagnostics.step(index + 1, false)
+            if (result.receipt == null && !(payment == null && result.dateMissing)) {
+                if (orderRoute) Diagnostics.shopFailure(index + 1, steps.getOrNull(index), result)
+                else Diagnostics.step(index + 1, false)
+            }
             performGlobalAction(GLOBAL_ACTION_HOME)
             handler.postDelayed({
                 if (Build.VERSION.SDK_INT >= 28) performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)

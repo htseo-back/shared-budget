@@ -28,7 +28,10 @@ object FlexNavigation {
         FlexScreen.ownPrefix(root).firstOrNull { FlexScreen.isHeading(it, FlexScreen.MINE) }
 
     private fun listAncestor(root: ScreenNode, node: ScreenNode) =
-        path(root, node)?.dropLast(1)?.lastOrNull { it.scrollable && !it.cls.endsWith("ViewPager") }
+        // A short day fits on the screen, and its list is then no longer reported as scrollable.
+        path(root, node)?.dropLast(1)?.lastOrNull {
+            (it.scrollable || it.cls.endsWith("RecyclerView")) && !it.cls.endsWith("ViewPager")
+        }
 
     private fun workRowCandidate(root: ScreenNode): ScreenNode? {
         val heading = heading(root) ?: return null

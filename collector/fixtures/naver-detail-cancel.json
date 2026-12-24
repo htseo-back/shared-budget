@@ -1,0 +1,23 @@
+{
+ "package":"com.navercorp.navershopping",
+ "note":"가상 취소 주문. 산술 합계가 맞아도 제외한다.",
+ "root":{"cls":"WebView","children":[
+  {"cls":"View","text":"2032.03.14. 09:10:51"},
+  {"cls":"View","text":"주문번호"},
+  {"cls":"TextView","text":"8300000000000031"},
+  {"cls":"TextView","text":"주문상품"},
+  {"cls":"View","text":"판매자명 가상점"},
+  {"cls":"View","text":"취소완료"},
+  {"cls":"TextView","text":"3.15. 취소"},
+  {"cls":"View","text":"상품명 바다 수첩"},
+  {"cls":"TextView","text":"수량"},
+  {"cls":"View","text":"1개"},
+  {"cls":"View","text":"상품가격1,610원"},
+  {"cls":"TextView","text":"결제정보"},
+  {"cls":"View","text":"상품금액"},
+  {"cls":"View","text":"1,610원"},
+  {"cls":"View","text":"카드 간편결제"},
+  {"cls":"View","text":"1,610원"},
+  {"cls":"TextView","text":"환불정보"}
+ ]}
+}

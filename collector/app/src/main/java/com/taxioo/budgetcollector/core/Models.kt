@@ -11,10 +11,10 @@ data class Shop(val id: String, val label: String, val packageName: String, val 
 object StoreMatcher {
     val stores = listOf(
         Shop("lottemart", "롯데마트", "com.lottemart.lmscp", true),
-        Shop("coupang", "쿠팡", "com.coupang.mobile", false),
-        Shop("naverpay", "네이버페이", "com.naverfin.payapp", true),
-        Shop("11st", "11번가", "com.elevenst", false),
-        Shop("gmarket", "G마켓", "com.ebay.kr.gmarket", false),
+        Shop("coupang", "쿠팡", "com.coupang.mobile", true),
+        Shop("naverpay", "네이버플러스 스토어", "com.navercorp.navershopping", true),
+        Shop("11st", "11번가", "com.elevenst", true),
+        Shop("gmarket", "G마켓", "com.ebay.kr.gmarket", true),
         Shop("auction", "옥션", "com.ebay.kr.auction", false),
         Shop("baemin", "배달의민족", "com.sampleapp", true),
         Shop("coupangeats", "쿠팡이츠", "com.coupang.mobile.eats", true),
@@ -26,7 +26,7 @@ object StoreMatcher {
             "쿠팡이츠" in s || "coupangeats" in s -> "coupangeats"
             "쿠팡" in s || "coupang" in s -> "coupang"
             listOf("네이버", "naver", "npay").any { it in s } -> "naverpay"
-            "11번가" in s || "11st" in s -> "11st"
+            "11번가" in s || "11st" in s || "십일번가" in s -> "11st"
             listOf("지마켓", "g마켓", "gmarket").any { it in s } -> "gmarket"
             "옥션" in s || "auction" in s -> "auction"
             listOf("배달의민족", "우아한형제들", "배민", "baemin", "woowa").any { it in s } -> "baemin"
@@ -75,9 +75,20 @@ data class Receipt(
     override fun toString() = "Receipt(redacted)"
 }
 
+internal fun isDateOnlyShop(source: String) = source == "coupang" || source == "gmarket"
+
+fun hasShopTest(source: String): Boolean = isDateOnlyShop(source) || source == "naverpay" || source == "11st"
+
 object PaymentMatcher {
-    fun matches(receipt: Receipt, payment: Payment) = receipt.paidAmount == payment.amount &&
-        Duration.between(receipt.purchasedAt, payment.paidAt).abs() <= Duration.ofMinutes(60)
+    fun matches(receipt: Receipt, payment: Payment): Boolean {
+        if (receipt.paidAmount != payment.amount) return false
+        return if (isDateOnlyShop(receipt.source)) {
+            receipt.purchasedAt.atZoneSameInstant(SEOUL).toLocalDate() == payment.paidAt.atZoneSameInstant(SEOUL).toLocalDate()
+        } else Duration.between(receipt.purchasedAt, payment.paidAt).abs() <= Duration.ofMinutes(60)
+    }
+    /** These order pages show only a day, but the ledger compares times: send that day's card approval time. */
+    fun forLedger(receipt: Receipt, payment: Payment): Receipt =
+        if (isDateOnlyShop(receipt.source) && matches(receipt, payment)) receipt.copy(purchasedAt = payment.paidAt) else receipt
 }
 object ReceiptKey {
     fun of(source: String, rawKey: String): String = MessageDigest.getInstance("SHA-256")

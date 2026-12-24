@@ -1,0 +1,318 @@
+{
+ "package": "com.ebay.kr.gmarket",
+ "note": "가상 목록. 같은 날 장바구니 두 건과 다른 날 한 건. 품목 금액은 수량을 이미 반영한 할인 후 금액이다.",
+ "root": {
+  "cls": "FrameLayout",
+  "b": [
+   0,
+   0,
+   800,
+   1600
+  ],
+  "children": [
+   {
+    "cls": "TextView",
+    "id": "com.ebay.kr.gmarket:id/tv_title",
+    "text": "주문내역",
+    "b": [
+     320,
+     40,
+     480,
+     90
+    ]
+   },
+   {
+    "cls": "WebView",
+    "scrollable": true,
+    "b": [
+     0,
+     120,
+     800,
+     1480
+    ],
+    "children": [
+     {
+      "cls": "View",
+      "id": "content",
+      "children": [
+       {
+        "cls": "ListView",
+        "scrollable": true,
+        "b": [
+         0,
+         160,
+         800,
+         240
+        ]
+       },
+       {
+        "cls": "View",
+        "id": "box__order",
+        "children": [
+         {
+          "cls": "TextView",
+          "text": "주문내역",
+          "b": [
+           0,
+           0,
+           0,
+           0
+          ]
+         },
+         {
+          "cls": "View",
+          "id": "pay-box-7000000011",
+          "b": [
+           0,
+           260,
+           800,
+           770
+          ],
+          "children": [
+           {
+            "cls": "View",
+            "children": [
+             {
+              "cls": "TextView",
+              "text": "2027.01.09"
+             },
+             {
+              "cls": "View",
+              "children": [
+               {
+                "cls": "View",
+                "desc": "주문상세",
+                "clickable": true,
+                "b": [
+                 520,
+                 275,
+                 650,
+                 340
+                ],
+                "children": [
+                 {
+                  "cls": "TextView",
+                  "text": "주문상세",
+                  "b": [
+                   520,
+                   280,
+                   630,
+                   335
+                  ]
+                 }
+                ]
+               },
+               {
+                "cls": "Button",
+                "text": "내역삭제",
+                "clickable": true,
+                "b": [
+                 670,
+                 275,
+                 780,
+                 340
+                ]
+               }
+              ]
+             }
+            ],
+            "b": [
+             20,
+             260,
+             790,
+             355
+            ]
+           },
+           {
+            "cls": "ListView",
+            "children": [
+             {
+              "cls": "View",
+              "children": [
+               {
+                "cls": "TextView",
+                "text": "아침 주방솔"
+               },
+               {
+                "cls": "TextView",
+                "text": "6,430원 / 2개"
+               },
+               {
+                "cls": "Button",
+                "clickable": true,
+                "text": "장바구니 담기"
+               },
+               {
+                "cls": "Button",
+                "clickable": true,
+                "text": "구매결정"
+               },
+               {
+                "cls": "Button",
+                "clickable": true,
+                "text": "상품평"
+               }
+              ]
+             },
+             {
+              "cls": "View",
+              "children": [
+               {
+                "cls": "TextView",
+                "text": "구름 앞치마"
+               },
+               {
+                "cls": "TextView",
+                "text": "8,270원 / 1개"
+               },
+               {
+                "cls": "Button",
+                "clickable": true,
+                "text": "미수령신고"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "cls": "View",
+          "id": "pay-box-7000000012",
+          "b": [
+           0,
+           790,
+           800,
+           1220
+          ],
+          "children": [
+           {
+            "cls": "View",
+            "children": [
+             {
+              "cls": "TextView",
+              "text": "2027.01.09"
+             },
+             {
+              "cls": "View",
+              "desc": "주문상세",
+              "clickable": true,
+              "b": [
+               520,
+               820,
+               650,
+               880
+              ],
+              "children": [
+               {
+                "cls": "TextView",
+                "text": "주문상세",
+                "b": [
+                 520,
+                 825,
+                 630,
+                 875
+                ]
+               }
+              ]
+             },
+             {
+              "cls": "Button",
+              "text": "내역삭제",
+              "clickable": true,
+              "b": [
+               670,
+               820,
+               780,
+               880
+              ]
+             }
+            ],
+            "b": [
+             20,
+             805,
+             790,
+             895
+            ]
+           },
+           {
+            "cls": "TextView",
+            "text": "9,210원 / 1개"
+           }
+          ]
+         },
+         {
+          "cls": "View",
+          "id": "pay-box-7000000013",
+          "b": [
+           0,
+           1240,
+           800,
+           1480
+          ],
+          "children": [
+           {
+            "cls": "TextView",
+            "text": "2027.01.04"
+           },
+           {
+            "cls": "View",
+            "desc": "주문상세",
+            "clickable": true,
+            "b": [
+             520,
+             1260,
+             650,
+             1320
+            ],
+            "children": [
+             {
+              "cls": "TextView",
+              "text": "주문상세",
+              "b": [
+               520,
+               1265,
+               630,
+               1315
+              ]
+             }
+            ]
+           },
+           {
+            "cls": "Button",
+            "text": "내역삭제",
+            "clickable": true,
+            "b": [
+             670,
+             1260,
+             780,
+             1320
+            ]
+           },
+           {
+            "cls": "TextView",
+            "text": "2,540원 / 1개"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "cls": "ImageButton",
+    "id": "com.ebay.kr.gmarket:id/btn_my_g",
+    "desc": "마이 지",
+    "clickable": true,
+    "b": [
+     520,
+     1480,
+     650,
+     1600
+    ]
+   }
+  ]
+ }
+}

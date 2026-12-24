@@ -1,0 +1,42 @@
+{
+ "package":"com.elevenst",
+ "note":"가상 주문. 품목 가격은 할인 후 금액이다. 추천 상품과 배송지에 가짜 가격을 넣었다.",
+ "root":{"cls":"WebView","text":"나의 11번가","children":[
+  {"cls":"TextView","text":"주문번호"},
+  {"cls":"TextView","text":"8500000000000023"},
+  {"cls":"TextView","text":"배송정보"},
+  {"cls":"View","text":"가상수령인"},
+  {"cls":"View","text":"가상주소"},
+  {"cls":"TextView","text":"61,111원 / 1개"},
+  {"cls":"TextView","text":"구매확정"},
+  {"cls":"TextView","text":"판매자"},
+  {"cls":"TextView","text":"가상 나무상점"},
+  {"cls":"TextView","text":"무지개 주걱"},
+  {"cls":"TextView","text":"[옵션] 보라"},
+  {"cls":"TextView","text":"슈팅셀러"},
+  {"cls":"TextView","text":"4,910원 / 2개"},
+  {"cls":"Button","text":"반품요청","clickable":true},
+  {"cls":"TextView","text":"배송완료"},
+  {"cls":"TextView","text":"물결 젓가락"},
+  {"cls":"TextView","text":"1,630원 / 1개"},
+  {"cls":"TextView","text":"이런 상품은 어때요?"},
+  {"cls":"TextView","text":"추천 가상상품"},
+  {"cls":"TextView","text":"82,222원 / 7개"},
+  {"cls":"TextView","text":"결제정보"},
+  {"cls":"TextView","text":"최초 결제금액"},
+  {"cls":"TextView","text":"6,540원"},
+  {"cls":"TextView","text":"상품금액"},
+  {"cls":"TextView","text":"7,890원"},
+  {"cls":"TextView","text":"총 할인금액"},
+  {"cls":"TextView","text":"-1,350원"},
+  {"cls":"TextView","text":"최종 결제금액"},
+  {"cls":"TextView","text":"6,540원"},
+  {"cls":"View","children":[
+   {"cls":"TextView","text":"신용카드"},
+   {"cls":"TextView","text":"6,540원"},
+   {"cls":"TextView","text":"결제정보"},
+   {"cls":"TextView","text":"가상카드 ****"},
+   {"cls":"TextView","text":"2032-03-16 19:36:42"}
+  ]}
+ ]}
+}

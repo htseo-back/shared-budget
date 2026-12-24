@@ -1,0 +1,110 @@
+{
+ "package": "com.ebay.kr.gmarket",
+ "note": "가상 주문상세. 첫 상품에만 판매자 이름이 붙어 있고, 품목마다 할인과 수량이 다르다. 모든 주문 값은 지어냈다.",
+ "root": {
+  "cls": "FrameLayout", "b": [0,0,800,1600],
+  "children": [
+   {"cls": "TextView", "id": "com.ebay.kr.gmarket:id/tv_title", "text": "주문상세", "b": [310,40,490,100]},
+   {"cls": "WebView", "children": [
+    {"cls": "View", "id": "order-detail-modal-root", "children": [
+     {"cls": "View", "scrollable": true, "b": [0,120,800,1480], "children": [
+      {"cls": "View", "id": "content", "children": [
+       {"cls": "ListView", "children": [
+        {"cls": "View", "children": [
+         {"cls": "View", "children": [
+          {"cls": "View", "text": "은하상회 판매자정보", "children": [
+           {"cls": "TextView", "text": "은하상회"},
+           {"cls": "View", "desc": "판매자정보", "clickable": true, "children": [{"cls": "TextView", "text": "판매자정보"}]}
+          ]},
+          {"cls": "Button", "clickable": true, "text": "판매자 정보 / 문의"}
+         ]},
+         {"cls": "View", "children": [
+          {"cls": "View", "clickable": true, "desc": "배송완료", "children": [{"cls": "TextView", "text": "배송완료"}]},
+          {"cls": "Button", "clickable": true, "text": "배송조회"}
+         ]},
+         {"cls": "View", "children": [
+          {"cls": "View", "children": [
+           {"cls": "TextView", "text": "은하상회아침 주방솔"},
+           {"cls": "View", "children": [{"cls": "Button", "desc": "주문번호 복사하기", "clickable": true}]},
+           {"cls": "TextView", "text": "택배 수령 (0원)"},
+           {"cls": "View", "desc": "상품상세보기", "clickable": true, "children": [{"cls": "TextView", "text": "상품상세보기"}]}
+          ]},
+          {"cls": "Button", "text": "장바구니 담기", "clickable": true}
+         ]},
+         {"cls": "ListView", "children": [
+          {"cls": "View", "text": "판매가7,100원"},
+          {"cls": "View", "text": "판매자할인-450원"},
+          {"cls": "View", "text": "지마켓할인-220원"},
+          {"cls": "View", "text": "결제금액 / 2개6,430원"}
+         ]},
+         {"cls": "View", "children": [
+          {"cls": "Button", "text": "구매결정", "clickable": true},
+          {"cls": "Button", "text": "반품신청", "clickable": true},
+          {"cls": "Button", "text": "교환신청", "clickable": true},
+          {"cls": "Button", "text": "상품평", "clickable": true}
+         ]}
+        ]},
+        {"cls": "View", "children": [
+         {"cls": "View", "children": [
+          {"cls": "TextView", "text": "별자리상점"},
+          {"cls": "Button", "text": "판매자 정보 / 문의", "clickable": true}
+         ]},
+         {"cls": "View", "children": [{"cls": "TextView", "text": "배송완료"}]},
+         {"cls": "View", "children": [
+          {"cls": "TextView", "text": "구름 앞치마"},
+          {"cls": "View", "children": [{"cls": "Button", "desc": "주문번호 복사하기", "clickable": true}]},
+          {"cls": "TextView", "text": "일반 수령 (0원)"}
+         ]},
+         {"cls": "ListView", "children": [
+          {"cls": "View", "text": "판매가8,900원"},
+          {"cls": "View", "text": "중복할인-630원"},
+          {"cls": "View", "text": "결제금액 / 1개8,270원"}
+         ]}
+        ]}
+       ]},
+       {"cls": "View", "children": [
+        {"cls": "TextView", "text": "결제정보"},
+        {"cls": "TextView", "text": "장바구니번호 7000000011"}
+       ]},
+       {"cls": "View", "children": [
+        {"cls": "TextView", "text": "주문일"},
+        {"cls": "TextView", "text": "2027.01.09"}
+       ]},
+       {"cls": "ListView", "children": [
+        {"cls": "View", "text": "결제방식"},
+        {"cls": "View", "children": [
+         {"cls": "TextView", "text": "가상카드 (일시불)"},
+         {"cls": "TextView", "text": "0000-****-****-0000"},
+         {"cls": "TextView", "text": "14,700원", "b": [660,1480,750,1480]}
+        ]}
+       ]},
+       {"cls": "ListView", "children": [
+        {"cls": "View", "children": [
+         {"cls": "TextView", "text": "총 결제 금액"},
+         {"cls": "TextView", "text": "14,700원"}
+        ]},
+        {"cls": "View", "children": [
+         {"cls": "TextView", "text": "총 상품금액"},
+         {"cls": "TextView", "text": "16,000원"}
+        ]},
+        {"cls": "View", "children": [
+         {"cls": "TextView", "text": "총 할인금액"},
+         {"cls": "TextView", "text": "-1,300원"}
+        ]}
+       ]},
+       {"cls": "View", "desc": "반품/교환비용 충전안내", "clickable": true, "children": [
+        {"cls": "TextView", "text": "반품/교환비용 충전안내"}
+       ]},
+       {"cls": "View", "children": [{"cls": "TextView", "text": "배송정보"}]},
+       {"cls": "ListView", "children": [
+        {"cls": "TextView", "text": "홍길동"},
+        {"cls": "TextView", "text": "010-0000-0000"},
+        {"cls": "TextView", "text": "가상시 예시로 777, 달동 101호"}
+       ]}
+      ]}
+     ]}
+    ]}
+   ]}
+  ]
+ }
+}

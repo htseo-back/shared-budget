@@ -50,6 +50,21 @@ class FlexNavigationTest {
         assertTrue(SafeTap.allowedForFlex(row, root))
     }
 
+    @Test fun workRowIsFoundWhenAShortDayDoesNotNeedScrolling() {
+        val page = Fixtures.load("flex-schedule-pager")
+        val inner = page.nodes().last { it.viewId == "team.flex.app:id/recyclerView" }.bounds
+        val root = Fixtures.map(page) { node ->
+            if (node.viewId != "team.flex.app:id/recyclerView" || node.bounds != inner) node
+            else ScreenNode(node.cls, node.text, node.desc, node.viewId, node.clickable, false, node.checkable, node.editable,
+                node.children, node.bounds, node.visible)
+        }
+        val list = root.nodes().last { it.viewId == "team.flex.app:id/recyclerView" }
+        assertFalse(list.scrollable)
+        val row = FlexNavigation.workRow(root)!!
+        assertSame(list.children.first(), row)
+        assertNotNull(FlexNavigation.tapPoint(root, row, Step.FlexWorkRow))
+    }
+
     @Test fun workRowIgnoresHiddenRowsAndHiddenStatusLabels() {
         val bounds = Bounds(0, 0, 100, 20)
         val hidden = ScreenNode(text = "휴가중", clickable = true, bounds = bounds, visible = false)

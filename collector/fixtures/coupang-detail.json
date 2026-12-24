@@ -1,0 +1,73 @@
+{
+ "package": "com.coupang.mobile",
+ "note": "가상 주문상세. 배송 묶음 둘과 적립 예정 금액, 수령인 구역, 화면 아래로 잘린 품목을 포함한다. 모든 주문 값은 지어냈다.",
+ "root": {
+  "cls": "FrameLayout", "b": [0,0,800,1600],
+  "children": [
+   {"cls": "TextView", "id": "com.coupang.mobile:id/text_main_title", "text": "주문상세", "b": [60,30,300,100]},
+   {"cls": "WebView", "scrollable": true, "b": [0,120,800,1480], "children": [
+    {"cls": "View", "id": "__next", "children": [
+     {"cls": "TextView", "text": "2027. 1. 9 주문"},
+     {"cls": "TextView", "text": "주문번호"},
+     {"cls": "TextView", "text": " "},
+     {"cls": "TextView", "text": "20270109000077"},
+     {"cls": "View", "children": [{"cls": "View", "text": "결제 정보"}]},
+     {"cls": "View", "children": [
+      {"cls": "View", "text": "상품 가격12,820 원"},
+      {"cls": "View", "text": "배송비1,300 원"}
+     ]},
+     {"cls": "View", "children": [
+      {"cls": "View", "text": "가상카드(테스트) / 일시불14,120 원"},
+      {"cls": "View", "text": "총 결제금액14,120 원"}
+     ]},
+     {"cls": "View", "children": [
+      {"cls": "View", "children": [
+       {"cls": "Image"},
+       {"cls": "TextView", "text": "쿠팡캐시 적립예정"},
+       {"cls": "TextView", "text": "173 원"}
+      ]}
+     ]},
+     {"cls": "Button", "text": "카드영수증 보기", "clickable": true},
+     {"cls": "TextView", "text": "거래명세표 안내"},
+     {"cls": "View", "children": [
+      {"cls": "View", "text": "홍길동"},
+      {"cls": "View", "text": "가상시 예시로 777, 달동 101호 010-0000-0000"}
+     ]},
+     {"cls": "View", "children": [{"cls": "View", "text": "배송요청사항가상보관함"}]},
+     {"cls": "TextView", "text": "배송완료"},
+     {"cls": "TextView", "text": "1/10 도착"},
+     {"cls": "Button", "clickable": true},
+     {"cls": "View", "children": [{"cls": "View", "desc": "별빛 종이컵, 파랑, 1개", "clickable": true, "children": [
+      {"cls": "Image", "desc": "별빛 종이컵, 파랑, 1개"}
+     ]}]},
+     {"cls": "View", "children": [
+      {"cls": "View", "desc": "ROCKET_FRESH 별빛 종이컵, 파랑, 1개", "clickable": true, "children": [
+       {"cls": "Image", "desc": "ROCKET_FRESH"},
+       {"cls": "TextView", "text": "별빛 종이컵, 파랑, 1개"}
+      ]},
+      {"cls": "TextView", "text": "5,180 원2개", "b": [280,1480,500,1480]},
+      {"cls": "Button", "clickable": true},
+      {"cls": "Button", "clickable": true, "text": "바로구매"}
+     ]},
+     {"cls": "Button", "clickable": true, "text": "교환, 반품 신청"},
+     {"cls": "Button", "clickable": true, "text": "배송 조회"},
+     {"cls": "TextView", "text": "배송완료"},
+     {"cls": "TextView", "text": "1/11 도착"},
+     {"cls": "Button", "clickable": true},
+     {"cls": "View", "children": [
+      {"cls": "View", "desc": "ROCKET 달빛 냄비받침, 원형, 1개", "clickable": true, "children": [
+       {"cls": "Image", "desc": "ROCKET"},
+       {"cls": "TextView", "text": "달빛 냄비받침, 원형, 1개"}
+      ]},
+      {"cls": "TextView", "text": "7,640 원1개"},
+      {"cls": "Button", "clickable": true},
+      {"cls": "Button", "clickable": true, "text": "바로구매"}
+     ]},
+     {"cls": "Button", "clickable": true, "text": "교환, 반품 신청"},
+     {"cls": "View", "children": [{"cls": "Button", "clickable": true, "text": "구매 후기 쓰기"}]},
+     {"cls": "View", "children": [{"cls": "Button", "clickable": true, "text": "주문 내역 삭제"}]}
+    ]}
+   ]}
+  ]
+ }
+}

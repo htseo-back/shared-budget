@@ -1,0 +1,40 @@
+{
+ "package": "com.coupang.mobile",
+ "note": "가상 주문 두 건. 첫 주문은 배송 묶음 둘, 두 번째 주문의 관리 버튼은 화면 밖에 있다.",
+ "root": {
+  "cls": "FrameLayout", "b": [0,0,800,1600],
+  "children": [
+   {"cls": "TextView", "id": "com.coupang.mobile:id/text_main_title", "text": "주문내역", "b": [60,30,300,100]},
+   {"cls": "WebView", "b": [0,120,800,1480], "children": [
+    {"cls": "View", "id": "order-list-scroll-root", "scrollable": true, "b": [0,120,800,1480], "children": [
+     {"cls": "View", "scrollable": true, "b": [0,130,800,250]},
+     {"cls": "View", "id": "ssr-order-box-wrapper", "children": [
+      {"cls": "View", "b": [0,300,800,1200], "children": [
+       {"cls": "TextView", "text": "2027. 1. 9", "b": [40,310,300,380]},
+       {"cls": "Button", "clickable": true, "b": [700,310,770,380]},
+       {"cls": "View", "children": [{"cls": "TextView", "text": "배송완료"}]},
+       {"cls": "View", "desc": "별빛 종이컵 5,180 원 2개", "clickable": true, "children": [
+        {"cls": "TextView", "text": "별빛 종이컵"},
+        {"cls": "TextView", "text": "5,180 원2개"}
+       ]},
+       {"cls": "Button", "text": "배송 · 주문 관리", "clickable": true, "b": [30,600,360,680]},
+       {"cls": "Button", "text": "바로구매", "clickable": true, "b": [380,600,670,680]},
+       {"cls": "Button", "clickable": true, "b": [700,600,770,680]},
+       {"cls": "View", "children": [{"cls": "TextView", "text": "배송완료"}]},
+       {"cls": "TextView", "text": "달빛 냄비받침"},
+       {"cls": "Button", "text": "배송 · 주문 관리", "clickable": true, "b": [30,1020,360,1100]},
+       {"cls": "Button", "text": "바로구매", "clickable": true, "b": [380,1020,670,1100]},
+       {"cls": "Button", "clickable": true, "b": [700,1020,770,1100]}
+      ]},
+      {"cls": "View", "b": [0,1210,800,1480], "children": [
+       {"cls": "TextView", "text": "2027. 1. 6", "b": [40,1230,300,1300]},
+       {"cls": "Button", "clickable": true, "b": [700,1230,770,1300]},
+       {"cls": "TextView", "text": "배송완료"},
+       {"cls": "Button", "text": "배송 · 주문 관리", "clickable": true, "b": [30,1480,360,1480]}
+      ]}
+     ]}
+    ]}
+   ]}
+  ]
+ }
+}

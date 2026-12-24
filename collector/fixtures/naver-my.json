@@ -1,0 +1,11 @@
+{
+ "package": "com.navercorp.navershopping",
+ "note": "가상 화면. 선택된 탭은 누를 수 없고 알림이 붙은 버튼은 앱 자체 버튼이다.",
+ "root": {"cls":"FrameLayout","b":[0,0,840,1640],"children":[
+  {"cls":"TextView","text":"마이쇼핑","b":[230,50,610,130]},
+  {"cls":"Button","desc":"주문/배송내역 알림 7개","clickable":true,"b":[40,280,400,390]},
+  {"cls":"Button","desc":"네이버페이 내역","clickable":true,"b":[440,280,800,390]},
+  {"cls":"Button","desc":"로그아웃","clickable":true,"b":[40,600,400,710]},
+  {"cls":"View","desc":"마이쇼핑","b":[630,1480,840,1620]}
+ ]}
+}

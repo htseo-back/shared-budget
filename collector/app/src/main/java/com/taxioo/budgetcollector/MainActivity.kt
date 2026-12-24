@@ -96,6 +96,9 @@ class MainActivity : Activity() {
             }
             content.addView(toggle)
             states[shop.id] = text("")
+            if (hasShopTest(shop.id)) button("${shop.label} 최근 주문으로 시험(보내지 않음)") {
+                CollectorCoordinator.requestShopTest(this, shop.id); refresh()
+            }
         }
         button("지금 한 번 확인") { CollectorCoordinator.request(this); refresh() }
         button("길찾기 시험(보내지 않음)") { CollectorCoordinator.request(this, dryRun = true); refresh() }

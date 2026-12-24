@@ -52,11 +52,20 @@ class PolicyPayloadTest {
         val midnight = Instant.parse("2026-01-10T15:00:00Z")
         val nextDay = AttemptPolicy(Clock.fixed(midnight, ZoneOffset.UTC))
         assertTrue(nextDay.eligible(payment, status.copy(openedOn = day, openedCount = 12), null))
-        for (merchant in listOf("쿠팡"))
-            assertFalse(policy.eligible(payment.copy(merchant = merchant), status, null))
-        for (merchant in listOf("배달의민족", "쿠팡이츠"))
+        assertFalse(policy.eligible(payment.copy(merchant = "옥션"), status, null))
+        for (merchant in listOf("배달의민족", "쿠팡이츠", "쿠팡", "G마켓", "11번가", "네이버"))
             assertTrue(policy.eligible(payment.copy(merchant = merchant), status, null))
         assertFalse(policy.eligible(payment.copy(merchant = "알 수 없음"), status, null))
+    }
+    @Test fun twoConfirmedDateMissesStopOnlyTheAffectedPayment() {
+        for (merchant in listOf("쿠팡", "G마켓", "십일번가", "네이버")) {
+            val p = payment.copy(merchant = merchant)
+            val earlier = now.minus(Duration.ofHours(1))
+            assertTrue(policy.eligible(p, status, earlier, dateMisses = 1))
+            assertFalse(policy.eligible(p, status, earlier, dateMisses = 2))
+            assertTrue(policy.eligible(p.copy(id = "other"), status, null))
+        }
+        assertTrue(policy.eligible(payment.copy(merchant = "쿠팡이츠"), status, null, dateMisses = 2))
     }
     @Test fun failureStatesPauseAndClassification() {
         assertTrue(policy.pauseUntil(StoreState.LOGIN) == now.plus(Duration.ofHours(6)))
@@ -66,6 +75,10 @@ class PolicyPayloadTest {
         assertTrue(policy.classify(ScreenNode(text = "로그인"), "주문 상세정보") == StoreState.LOGIN)
         for (label in listOf("보안문자", "자동입력", "비정상", "인증"))
             assertTrue(policy.classify(ScreenNode(text = label), "주문 상세정보") == StoreState.BLOCKED)
+        for (label in listOf("본인 인증이 필요해요", "인증번호 입력", "휴대폰 인증 후 이용해 주세요"))
+            assertTrue(policy.classify(ScreenNode(text = label), "주문 상세정보") == StoreState.BLOCKED)
+        for (label in listOf("GAP인증 가상 깻잎", "KC인증 별빛 램프", "HACCP 인증 달빛 만두"))
+            assertTrue(policy.classify(ScreenNode(desc = label), "주문 상세정보") == StoreState.LAYOUT)
         assertTrue(policy.classify(ScreenNode(text = "다른 화면"), "결제정보") == StoreState.LAYOUT)
         assertTrue(policy.classify(ScreenNode(children = listOf(ScreenNode(text = "주문 상세정보"), ScreenNode(text = "로그인"))), "주문 상세정보") == StoreState.OK)
         assertTrue(policy.classify(null, "결제정보") == StoreState.LAYOUT)
@@ -73,7 +86,7 @@ class PolicyPayloadTest {
     @Test fun receiptPayloadContainsOnlyAllowedFieldsAndHashedIdentity() {
         val expected = setOf("source", "store_label", "purchased_at", "items_total", "discount_total", "delivery_fee", "adjust_total", "paid_amount", "receipt_key", "lines")
         val lineFields = setOf("line_no", "kind", "name", "unit_price", "quantity", "amount", "applies_to")
-        for (source in listOf("lottemart", "naverpay", "baemin", "coupangeats")) {
+        for (source in listOf("lottemart", "naverpay", "baemin", "coupangeats", "coupang", "gmarket")) {
             val receipt = Fixtures.receipt(source)
             val payload = Payloads.receipt(receipt)
             assertTrue("receipt keys", payload.keys().asSequence().toSet() == expected)
@@ -118,14 +131,12 @@ class PolicyPayloadTest {
     }
     @Test fun statusDefaultsAndDisabledStoresAreAccurate() {
         val payload = Payloads.status("0.1.0", 0, 0, emptyMap(), screenLocked = false).getJSONObject("stores")
-        for (source in listOf("lottemart", "naverpay", "baemin", "coupangeats")) {
+        for (source in listOf("lottemart", "naverpay", "baemin", "coupangeats", "coupang", "gmarket", "11st")) {
             assertTrue(payload.getJSONObject(source).getString("state") == StoreState.DISABLED)
             assertFalse(payload.getJSONObject(source).getBoolean("enabled"))
         }
-        for (source in listOf("coupang", "11st", "gmarket", "auction")) {
-            assertTrue(payload.getJSONObject(source).getString("state") == StoreState.NOT_READY)
-            assertFalse(payload.getJSONObject(source).getBoolean("enabled"))
-        }
+        assertEquals(StoreState.NOT_READY, payload.getJSONObject("auction").getString("state"))
+        assertFalse(payload.getJSONObject("auction").getBoolean("enabled"))
         assertTrue(payload.getJSONObject("naverpay").isNull("last_ok_at"))
         try {
             Payloads.status("0.1.0", 0, 0, mapOf("lottemart" to status.copy(state = "unknown")), screenLocked = true)

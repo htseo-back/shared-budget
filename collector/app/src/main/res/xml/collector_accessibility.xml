@@ -1,5 +1,5 @@
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:packageNames="com.lottemart.lmscp,com.coupang.mobile,com.naverfin.payapp,com.elevenst,com.ebay.kr.gmarket,com.ebay.kr.auction,com.sampleapp,com.coupang.mobile.eats,team.flex.app"
+    android:packageNames="com.lottemart.lmscp,com.coupang.mobile,com.navercorp.navershopping,com.elevenst,com.ebay.kr.gmarket,com.ebay.kr.auction,com.sampleapp,com.coupang.mobile.eats,team.flex.app"
     android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:accessibilityFlags="flagReportViewIds|flagIncludeNotImportantViews|flagRetrieveInteractiveWindows"

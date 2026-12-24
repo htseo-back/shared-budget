@@ -1,0 +1,27 @@
+{
+ "package": "com.coupang.mobile",
+ "note": "가상 배송 관리. 이름 없는 별점 5개와 구매 버튼을 피해 주문 상세보기 글자만 누른다.",
+ "root": {
+  "cls": "FrameLayout", "b": [0,0,800,1600],
+  "children": [
+   {"cls": "TextView", "id": "com.coupang.mobile:id/text_main_title", "text": "배송 · 주문 관리", "b": [60,30,420,100]},
+   {"cls": "WebView", "scrollable": true, "b": [0,120,800,1480], "children": [
+    {"cls": "View", "id": "__next", "children": [
+     {"cls": "TextView", "text": "별점을 남겨주세요"},
+     {"cls": "Button", "clickable": true, "b": [40,280,100,340]},
+     {"cls": "Button", "clickable": true, "b": [110,280,170,340]},
+     {"cls": "Button", "clickable": true, "b": [180,280,240,340]},
+     {"cls": "Button", "clickable": true, "b": [250,280,310,340]},
+     {"cls": "Button", "clickable": true, "b": [320,280,380,340]},
+     {"cls": "TextView", "text": "바로구매", "b": [30,410,360,480]},
+     {"cls": "TextView", "text": "장바구니 담기", "b": [400,410,770,480]},
+     {"cls": "TextView", "text": "교환/반품", "b": [30,520,770,600]},
+     {"cls": "TextView", "text": "배송 조회", "b": [30,660,770,740]},
+     {"cls": "TextView", "text": "주문 정보", "b": [30,810,770,870]},
+     {"cls": "TextView", "text": "주문 상세보기", "b": [30,920,770,1040]},
+     {"cls": "View", "scrollable": true, "b": [30,1200,770,1480]}
+    ]}
+   ]}
+  ]
+ }
+}

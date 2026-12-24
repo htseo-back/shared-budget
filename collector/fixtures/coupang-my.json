@@ -1,0 +1,29 @@
+{
+ "package": "com.coupang.mobile",
+ "note": "가상 마이쿠팡. 주문내역 바로가기와 화면 밖의 같은 글자 버튼을 구별한다.",
+ "root": {
+  "cls": "FrameLayout", "b": [0,0,800,1600],
+  "children": [
+   {"cls": "WebView", "scrollable": true, "b": [0,60,800,1480], "children": [
+    {"cls": "View", "id": "__next", "children": [
+     {"cls": "View", "id": "header-order-list", "b": [20,250,210,405], "children": [
+      {"cls": "Image", "b": [60,260,150,330]},
+      {"cls": "TextView", "text": "주문내역", "b": [55,340,175,390]}
+     ]},
+     {"cls": "TextView", "text": "주문 내역", "b": [20,500,230,560]},
+     {"cls": "View", "scrollable": true, "b": [0,1480,800,1480], "children": [
+      {"cls": "Button", "clickable": true, "text": "주문내역", "b": [20,1480,200,1480]}
+     ]}
+    ]}
+   ]},
+   {"cls": "LinearLayout", "b": [0,1480,800,1600], "children": [
+    {"cls": "RelativeLayout", "id": "com.coupang.mobile:id/gnb_tab_layout", "clickable": true, "b": [480,1480,640,1600], "children": [
+     {"cls": "ImageView", "id": "com.coupang.mobile:id/ib_tab", "desc": "마이쿠팡", "b": [530,1500,590,1560]}
+    ]},
+    {"cls": "RelativeLayout", "id": "com.coupang.mobile:id/gnb_tab_layout", "clickable": true, "b": [640,1480,800,1600], "children": [
+     {"cls": "ImageView", "id": "com.coupang.mobile:id/ib_tab", "desc": "장바구니", "b": [680,1500,740,1560]}
+    ]}
+   ]}
+  ]
+ }
+}

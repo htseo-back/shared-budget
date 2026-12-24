@@ -1,0 +1,12 @@
+{
+ "package":"com.elevenst",
+ "note":"가상 빈 목록",
+ "root":{"cls":"FrameLayout","b":[0,0,840,1640],"children":[
+  {"cls":"WebView","text":"나의 11번가","b":[0,40,840,1480],"children":[
+   {"cls":"View","desc":"배송상품","clickable":true,"b":[10,60,360,140]},
+   {"cls":"Button","text":"최근 6개월","clickable":true,"b":[470,60,810,140]},
+   {"cls":"TextView","text":"주문/배송 내역이 없습니다."},
+   {"cls":"TextView","text":"2031년","clickable":true,"b":[20,740,740,840]}
+  ]}
+ ]}
+}

@@ -7,7 +7,7 @@ import java.time.format.ResolverStyle
 
 interface ReceiptParser { fun parse(root: ScreenNode): Receipt? }
 private fun money(value: String): Int = value.replace(",", "").trim().toInt()
-private fun seoul(value: String, pattern: String): OffsetDateTime =
+internal fun seoul(value: String, pattern: String): OffsetDateTime =
     LocalDateTime.parse(value, DateTimeFormatter.ofPattern(pattern.replace("yyyy", "uuuu"))
         .withResolverStyle(ResolverStyle.STRICT)).atZone(SEOUL).toOffsetDateTime()
 
@@ -67,37 +67,53 @@ class LotteMartParser : ReceiptParser {
 }
 
 class NaverPayParser : ReceiptParser {
+    companion object {
+        internal val timestamp = Regex("""\d{4}\.\d{2}\.\d{2}\. \d{2}:\d{2}:\d{2}""")
+    }
     override fun parse(root: ScreenNode): Receipt? = try { read(root)?.takeIf { it.valid() } } catch (_: Exception) { null }
     private fun read(root: ScreenNode): Receipt? {
-        val text = root.parserTexts(skipAds = true).takeWhile { compact(it) != "포인트혜택" }
-        val stamp = text.firstOrNull { it.matches(Regex("\\d{4}\\.\\d{2}\\.\\d{2}\\. \\d{2}:\\d{2}:\\d{2}")) } ?: return null
+        val fields = root.orderFields("naverpay")
+        val text = fields.map { it.label.trim() }
+        if (text.any { compact(it) == "환불정보" }) return null
+        val stamp = text.firstOrNull { timestamp.matches(it) } ?: return null
         val keyIndex = text.indexOf("주문번호")
         if (keyIndex < 0) return null
-        val rawKey = text.getOrNull(keyIndex + 1)?.takeIf { it.matches(Regex("\\d{8,40}")) } ?: return null
+        val rawKey = text.getOrNull(keyIndex + 1)?.takeIf { it.matches(Regex("\\d{14,20}")) } ?: return null
         val start = text.indexOf("주문상품")
         val end = text.indexOf("결제정보")
         if (start < 0 || end <= start) return null
-        // Do not parse the delivery address block, even when the layout moves within the order area.
-        val products = text.subList(start + 1, end).takeWhile { it != "배송지" }
+        if (fields.subList(start + 1, end).any { it.reversedOrder(naver = true) }) return null
+        val products = text.subList(start + 1, end).takeWhile { it !in naverRecipient }
         val store = products.firstOrNull { it.startsWith("판매자명") }?.removePrefix("판매자명")?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        // A seller can call an option "상품명" too. Only the text right after "옵션" is that choice.
+        fun product(index: Int) = products[index].startsWith("상품명") && products.getOrNull(index - 1) != "옵션"
         val lines = mutableListOf<ReceiptLine>()
         var i = 0
-        val price = Regex("^([\\d,]+)(?:원)?$")
+        val price = Regex("($WON_NUMBER)원?")
+        val count = Regex("""([1-9]\d{0,3})개""")
         while (i < products.size) {
-            if (!products[i].startsWith("상품명")) { i++; continue }
+            if (!product(i)) { i++; continue }
             val name = products[i].removePrefix("상품명").trim()
             i++
             // Android may expose both the parent label and the child label for the same item.
             while (i < products.size && products[i].startsWith("상품명") && compact(products[i].removePrefix("상품명")) == compact(name)) i++
-            val stop = (i until products.size).firstOrNull { products[it].startsWith("상품명") } ?: products.size
+            val stop = (i until products.size).firstOrNull(::product) ?: products.size
             val block = products.subList(i, stop)
-            val q = block.indexOf("수량")
-            val quantity = block.getOrNull(q + 1)?.let { Regex("^(\\d+)개$").matchEntire(it)?.groupValues?.get(1)?.toInt() }
-            if (q < 0 || quantity == null || quantity <= 0) return null
-            val p = block.indexOf("상품가격")
-            if (p < 0) return null
-            val first = block.getOrNull(p + 1)?.let { price.matchEntire(it)?.groupValues?.get(1)?.let(::money) } ?: return null
-            var next = p + 2
+            val p = block.indices.singleOrNull { block[it].startsWith("상품가격") } ?: return null
+            val quantities = block.take(p)
+            val quantity = quantities.indices.mapNotNull { index ->
+                val field = quantities[index]
+                val value = when {
+                    quantities.getOrNull(index + 1) == "개" -> field + "개"
+                    quantities.getOrNull(index - 1) == "수량" -> field
+                    else -> return@mapNotNull null
+                }
+                count.matchEntire(value)?.groupValues?.get(1)?.toInt()
+            }.singleOrNull() ?: return null
+            val joined = block[p].removePrefix("상품가격").trim()
+            var next = p + 1
+            val displayed = if (joined.isEmpty()) block.getOrNull(next++) ?: return null else joined
+            val first = price.matchEntire(displayed)?.groupValues?.get(1)?.let(::money) ?: return null
             if (block.getOrNull(next) == "원") next++
             val original = block.getOrNull(next)?.let { price.matchEntire(it)?.groupValues?.get(1)?.let(::money) }
             val amount = original ?: first
@@ -106,12 +122,13 @@ class NaverPayParser : ReceiptParser {
             i = stop
         }
         if (lines.isEmpty()) return null
-        val payments = text.drop(end + 1)
-        val amountRegex = Regex("^(-?[\\d,]+)원$")
+        // Gift card orders have no reward section; the charge offer is the last thing before the ads.
+        val payments = text.drop(end + 1).takeWhile { !it.startsWith("다음 주문 시") }
+        val amountRegex = Regex("(-?$WON_NUMBER)원")
         fun following(index: Int): Int? {
             var n = index + 1
             while (payments.getOrNull(n) in listOf("안내 보기", "원")) n++
-            return payments.getOrNull(n)?.let { amountRegex.matchEntire(it)?.groupValues?.get(1)?.let(::money) }
+            return payments.getOrNull(n)?.let { amountRegex.matchEntire(compact(it).replace('−', '-'))?.groupValues?.get(1)?.let(::money) }
         }
         var items: Int? = null
         var paid: Int? = null
@@ -120,8 +137,9 @@ class NaverPayParser : ReceiptParser {
                 label == "상품금액" -> { if (items != null) return null; items = following(n) ?: return null }
                 label == "카드 간편결제" -> { if (paid != null) return null; paid = following(n) ?: return null }
                 label.endsWith("할인") -> {
-                    val amount = following(n) ?: return null
-                    lines += ReceiptLine(lines.size + 1, "discount", label, amount)
+                    // Delivery promotions can be plain text between real payment fields.
+                    val amount = following(n) ?: continue
+                    lines += ReceiptLine(lines.size + 1, "discount", label, -kotlin.math.abs(amount))
                 }
                 label == "배송비" -> {
                     val amount = following(n) ?: return null

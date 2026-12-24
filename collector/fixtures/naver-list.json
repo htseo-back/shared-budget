@@ -1,0 +1,53 @@
+{
+ "package": "com.navercorp.navershopping",
+ "note": "가상 주문 목록. 같은 시각 두 상품과 추가상품, 추천, 다른 결제, 하단 탭에 가린 과거 주문.",
+ "root": {"cls":"FrameLayout","b":[0,0,840,1640],"children":[
+  {"cls":"WebView","scrollable":true,"b":[0,30,840,1620],"children":[
+   {"cls":"View","id":"__next","b":[0,30,840,1620],"children":[
+    {"cls":"View","id":"gnb-gnb","desc":"마이쇼핑 주문/배송내역","b":[0,30,840,140]},
+    {"cls":"ToggleButton","text":"배송중","clickable":true,"checkable":true,"b":[20,160,180,210]},
+    {"cls":"View","b":[10,220,820,560],"children":[
+     {"cls":"TextView","text":"3.16. 14:45 주문"},
+     {"cls":"TextView","text":"별무늬 접시"},
+     {"cls":"TextView","text":"총 3,450원"},
+     {"cls":"View","desc":"상세보기","clickable":true,"b":[610,240,810,320]},
+     {"cls":"Button","text":"구매확정","clickable":true,"b":[20,350,240,415]},
+     {"cls":"Button","text":"반품요청","clickable":true,"b":[260,350,490,415]},
+     {"cls":"Button","text":"교환요청","clickable":true,"b":[520,350,790,415]},
+     {"cls":"Button","text":"옵션 더보기","clickable":true,"b":[20,430,240,495]},
+     {"cls":"Button","text":"내역 삭제","clickable":true,"b":[260,430,490,495]},
+     {"cls":"Button","text":"리뷰쓰기","clickable":true,"b":[520,430,790,495]}
+    ]},
+    {"cls":"View","b":[10,560,820,730],"children":[
+     {"cls":"TextView","text":"3.16. 14:45 주문"},
+     {"cls":"TextView","text":"초승달 머그"},
+     {"cls":"TextView","text":"2,230원"},
+     {"cls":"View","desc":"상세보기","clickable":true,"b":[610,580,810,660]},
+     {"cls":"Button","text":"판매자 정보/문의","clickable":true,"b":[20,590,260,675]}
+    ]},
+    {"cls":"View","b":[10,730,820,850],"children":[
+     {"cls":"TextView","text":"추가상품"},
+     {"cls":"TextView","text":"구름 받침"},
+     {"cls":"TextView","text":"610원"}
+    ]},
+    {"cls":"ListView","scrollable":true,"b":[10,850,820,1030],"children":[
+     {"cls":"TextView","text":"추천 상품"},
+     {"cls":"TextView","text":"8,170원"},
+     {"cls":"View","desc":"상품 보기","clickable":true,"b":[20,870,240,970]}
+    ]},
+    {"cls":"View","b":[10,1030,820,1280],"children":[
+     {"cls":"TextView","text":"3.16. 14:12 주문"},
+     {"cls":"TextView","text":"별가루 종이"},
+     {"cls":"TextView","text":"8,170원"},
+     {"cls":"View","desc":"상세보기","clickable":true,"b":[610,1050,810,1130]}
+    ]},
+    {"cls":"View","b":[10,1370,820,1620],"children":[
+     {"cls":"TextView","text":"3.14. 09:10 주문"},
+     {"cls":"TextView","text":"1,610원"},
+     {"cls":"View","desc":"상세보기","clickable":true,"b":[280,1480,490,1580]}
+    ]}
+   ]}
+  ]},
+  {"cls":"View","desc":"마이쇼핑","b":[630,1480,840,1620]}
+ ]}
+}

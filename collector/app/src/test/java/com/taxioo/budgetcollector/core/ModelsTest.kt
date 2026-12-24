@@ -30,17 +30,22 @@ class ModelsTest {
     @Test fun storeMatchingAndReadiness() {
         val examples = mapOf("롯 데 마 트 테스트점" to "lottemart", "COUPANG" to "coupang", "쿠팡" to "coupang",
             "네이버 페이" to "naverpay", "N Pay" to "naverpay", "NAVER" to "naverpay", "11 번가" to "11st",
-            "11ST" to "11st", "지마켓" to "gmarket", "G마켓" to "gmarket", "G MARKET" to "gmarket", "옥 션" to "auction", "AUCTION" to "auction",
+            "11ST" to "11st", "십일번가(주)" to "11st", "지마켓" to "gmarket", "G마켓" to "gmarket", "G MARKET" to "gmarket", "옥 션" to "auction", "AUCTION" to "auction",
             "쿠팡이츠" to "coupangeats", "쿠팡이츠서비스" to "coupangeats", "쿠팡 이츠" to "coupangeats", "COUPANG EATS" to "coupangeats",
             "(주)우아한형제들" to "baemin", "배달의민족" to "baemin", "배민페이" to "baemin", "BAEMIN" to "baemin", "Woowa" to "baemin")
         for ((name, expected) in examples) assertTrue("merchant routing", StoreMatcher.storeOf(name) == expected)
         assertNull(StoreMatcher.storeOf("모르는 가게"))
-        assertTrue("four supported stores", StoreMatcher.stores.filter { it.supported }.map { it.id }.toSet() == setOf("lottemart", "naverpay", "baemin", "coupangeats"))
+        assertEquals(setOf("lottemart", "naverpay", "baemin", "coupangeats", "coupang", "gmarket", "11st"),
+            StoreMatcher.stores.filter { it.supported }.map { it.id }.toSet())
         assertTrue("eight unique packages", StoreMatcher.stores.map { it.packageName }.distinct().size == 8)
         assertEquals(listOf("lottemart", "coupang", "naverpay", "11st", "gmarket", "auction", "baemin", "coupangeats"),
             StoreMatcher.stores.map { it.id })
         assertEquals(Shop("baemin", "배달의민족", "com.sampleapp", true), StoreMatcher.shop("baemin"))
         assertEquals(Shop("coupangeats", "쿠팡이츠", "com.coupang.mobile.eats", true), StoreMatcher.shop("coupangeats"))
+        assertEquals(Shop("coupang", "쿠팡", "com.coupang.mobile", true), StoreMatcher.shop("coupang"))
+        assertEquals(Shop("gmarket", "G마켓", "com.ebay.kr.gmarket", true), StoreMatcher.shop("gmarket"))
+        assertEquals(Shop("naverpay", "네이버플러스 스토어", "com.navercorp.navershopping", true), StoreMatcher.shop("naverpay"))
+        assertEquals(Shop("11st", "11번가", "com.elevenst", true), StoreMatcher.shop("11st"))
     }
     @Test fun everyReceiptInvariantRejectsInvalidLines() {
         val r = Fixtures.receipt("lottemart")
@@ -74,6 +79,38 @@ class ModelsTest {
         assertFalse(PaymentMatcher.matches(r, base.copy(paidAt = r.purchasedAt.plusHours(1).plusSeconds(1))))
         assertFalse(PaymentMatcher.matches(r, base.copy(amount = r.paidAmount + 1)))
         assertTrue(PaymentMatcher.matches(r, base.copy(paidAt = OffsetDateTime.parse("2026-01-10T09:30Z"))))
+    }
+    @Test fun ledgerGetsTheCardApprovalTimeOnlyForDateOnlyShops() {
+        for (source in listOf("coupang", "gmarket")) {
+            val r = Fixtures.receipt(source)
+            val payment = Payment("test", r.paidAmount, r.storeLabel, OffsetDateTime.parse("2027-01-09T11:20Z"))
+            assertEquals(r.copy(purchasedAt = payment.paidAt), PaymentMatcher.forLedger(r, payment))
+            // A different day or amount is never disguised as a match.
+            assertEquals(r, PaymentMatcher.forLedger(r, payment.copy(paidAt = payment.paidAt.plusDays(1))))
+            assertEquals(r, PaymentMatcher.forLedger(r, payment.copy(amount = payment.amount + 1)))
+        }
+        val lotte = Fixtures.receipt("lottemart")
+        assertEquals(lotte, PaymentMatcher.forLedger(lotte,
+            Payment("test", lotte.paidAmount, lotte.storeLabel, lotte.purchasedAt.plusMinutes(5))))
+    }
+    @Test fun onlyDateOnlyShopsUseTheWholeSeoulDay() {
+        for (source in listOf("coupang", "gmarket")) {
+            val r = Fixtures.receipt(source)
+            val payment = Payment("test", r.paidAmount, r.storeLabel, OffsetDateTime.parse("2027-01-08T15:00Z"))
+            assertTrue(PaymentMatcher.matches(r, payment))
+            assertTrue(PaymentMatcher.matches(r, payment.copy(paidAt = payment.paidAt.plusDays(1).minusSeconds(1))))
+            assertFalse(PaymentMatcher.matches(r, payment.copy(paidAt = payment.paidAt.minusSeconds(1))))
+            assertFalse(PaymentMatcher.matches(r, payment.copy(paidAt = payment.paidAt.plusDays(1))))
+            assertFalse(PaymentMatcher.matches(r, payment.copy(amount = payment.amount + 1)))
+        }
+        for (source in listOf("lottemart", "naverpay", "baemin", "coupangeats")) {
+            val r = Fixtures.receipt(source)
+            for (minutes in listOf(-60L, 60L)) {
+                val payment = Payment("test", r.paidAmount, r.storeLabel, r.purchasedAt.plusMinutes(minutes))
+                assertTrue(PaymentMatcher.matches(r, payment))
+                assertFalse(PaymentMatcher.matches(r, payment.copy(paidAt = payment.paidAt.plusSeconds(minutes / 60))))
+            }
+        }
     }
     @Test fun receiptKeyIsStableNamespacedSha256() {
         val hash = ReceiptKey.of("source", "key")

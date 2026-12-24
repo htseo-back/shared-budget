@@ -1,0 +1,14 @@
+{
+ "package": "com.elevenst",
+ "note": "가상 화면. 닫기 그림은 자체 클릭 동작이 없고 바깥 칸에만 동작이 있다.",
+ "root": {"cls":"FrameLayout","b":[0,0,840,1640],"children":[
+  {"cls":"WebView","text":"나의 11번가","b":[0,40,840,1470],"children":[
+   {"cls":"View","desc":"주문/배송","clickable":true,"b":[40,540,340,650]},
+   {"cls":"View","desc":"쿠폰 받기","clickable":true,"b":[400,540,780,650]},
+   {"cls":"View","clickable":true,"b":[640,240,750,350],"children":[
+    {"cls":"Image","desc":"닫기","b":[656,257,732,329]}
+   ]}
+  ]},
+  {"cls":"View","desc":"나의11번가","clickable":true,"b":[630,1480,840,1620]}
+ ]}
+}

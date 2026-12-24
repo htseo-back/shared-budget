@@ -7,7 +7,8 @@ import org.junit.Test
 class NavigationTest {
     @Test fun forbiddenActionsAndConsentGroupsAreRejectedInFixtures() {
         val cases = mapOf("lottemart-list" to listOf("스마트영수증만 받기", "개인정보 (CI) 수집 및 이용 동의", "보기"),
-            "naverpay-list" to listOf("삭제", "구매확정하고 597원 받기", "로그아웃"))
+            "naver-list" to listOf("내역 삭제", "구매확정", "반품요청", "교환요청", "리뷰쓰기", "판매자 정보/문의"),
+            "naver-my" to listOf("로그아웃"))
         for ((file, labels) in cases) {
             val root = Fixtures.load(file)
             for (label in labels) {
@@ -18,14 +19,14 @@ class NavigationTest {
         }
     }
     @Test fun knownTabsAndPaymentRowsAreAllowed() {
-        for ((file, labels) in mapOf("lottemart-list" to listOf("스마트영수증"), "naverpay-list" to listOf("결제", "전체 결제내역"))) {
+        for ((file, labels) in mapOf("lottemart-list" to listOf("스마트영수증"), "naver-my" to listOf("마이쇼핑", "주문/배송내역 알림 7개"))) {
             val root = Fixtures.load(file)
             for (label in labels) assertTrue("navigation allowed", root.nodes().filter { it.label == label }.any { SafeTap.allowed(it, root) })
         }
-        val root = Fixtures.load("naverpay-list")
-        val row = root.nodes().first { node -> node.clickable && node.children.any { it.label == "11,950원" } }
+        val root = Fixtures.load("naver-list")
+        val row = root.nodes().first { node -> node.children.any { it.label == "내역 삭제" } }
         assertTrue("separately clickable unsafe children do not taint row", SafeTap.allowed(row, root))
-        assertFalse("unsafe child remains blocked", SafeTap.allowed(row.children.first { it.label == "삭제" }, root))
+        assertFalse("unsafe child remains blocked", SafeTap.allowed(row.children.first { it.label == "내역 삭제" }, root))
     }
     @Test fun allForbiddenWordsInputControlsAndDescriptionsAreChecked() {
         for (word in SafeTap.forbidden) {
@@ -59,11 +60,6 @@ class NavigationTest {
         assertTrue("correct lotte row", row!!.row.texts().contains("71,290원") && row.target.label == "롯데마트 테스트점")
         assertNull(RowFinder.find(lotte, "lottemart", payment.copy(amount = 112310)))
         assertNull(RowFinder.find(lotte, "lottemart", payment.copy(paidAt = payment.paidAt.plusDays(1))))
-        val naver = Fixtures.load("naverpay-list")
-        val naverPayment = payment.copy(amount = 11950, merchant = "네이버", paidAt = OffsetDateTime.parse("2026-01-10T20:15:30+09:00"))
-        val naverRow = RowFinder.find(naver, "naverpay", naverPayment)
-        assertTrue("correct naver row", naverRow != null && naverRow.target === naverRow.row && naverRow.row.texts().contains("11,950원"))
-        assertNull(RowFinder.find(naver, "naverpay", naverPayment.copy(paidAt = naverPayment.paidAt.plusDays(1))))
     }
     @Test fun amountAndTimeFromDifferentRowsDoNotMatch() {
         val rowA = ScreenNode(clickable = true, children = listOf(
@@ -213,7 +209,7 @@ class NavigationTest {
         val eats = Recipes.forStore("coupangeats")
         assertTrue("lotte sequence", lotte.map { it::class.simpleName } == listOf("Launch", "TapLabel", "WaitFor", "FindRow", "WaitFor", "ReadDetail"))
         assertTrue("previous month only configured for lotte", (lotte[3] as Step.FindRow).previousMonth == Recipes.LOTTE_PREVIOUS)
-        assertTrue("naver tabs", naver.filterIsInstance<Step.TapLabel>().map { it.label } == listOf("결제", "전체 결제내역"))
+        assertEquals(listOf("마이쇼핑", "주문/배송내역"), naver.filterIsInstance<Step.TapLabel>().map { it.label })
         assertEquals(listOf(Step.Launch("com.sampleapp"), Step.TapLabel("하단탭바 주문내역탭"),
             Step.WaitFor("주문상세"), Step.FindRow(maxScrolls = 3), Step.WaitFor("주문일시"), Step.ReadDetail("결제방법")), baemin)
         assertEquals(listOf(Step.Launch("com.coupang.mobile.eats"), Step.TapLabel("주문내역"),
@@ -221,10 +217,8 @@ class NavigationTest {
         assertTrue(Recipes.parser("baemin") is BaeminParser)
         assertTrue(Recipes.parser("coupangeats") is CoupangEatsParser)
         assertTrue("all waits bounded", (lotte + naver + baemin + eats).filterIsInstance<Step.WaitFor>().all { it.timeoutMs in 1..15000 })
-        for (source in listOf("coupang", "11st", "gmarket", "auction")) {
-            assertTrue(Recipes.forStore(source).isEmpty())
-            assertNull(Recipes.parser(source))
-        }
+        assertTrue(Recipes.forStore("auction").isEmpty())
+        assertNull(Recipes.parser("auction"))
         try { Step.WaitFor("test", 15001); fail("unbounded wait") } catch (_: IllegalArgumentException) { }
         assertTrue(Recipes.MAX_RUN_MS == 90000L && Recipes.MIN_TAP_DELAY_MS == 800L && Recipes.MAX_TAP_DELAY_MS == 2000L)
     }

@@ -22,11 +22,27 @@ object Diagnostics {
     const val SCREEN_LOCKED_MESSAGE = "화면 잠금 때문에 쇼핑 앱을 열지 못했어요. 이 폰의 화면 잠금을 '없음'이나 '밀어서 잠금 해제'로 바꿔 주세요."
     @Volatile var message = "연결 코드를 넣고 접근성을 켜 주세요."
     @Volatile var steps: List<String> = emptyList()
-    @Synchronized fun step(number: Int, success: Boolean, reason: FlexFailure? = null) {
+    fun step(number: Int, success: Boolean, reason: FlexFailure? = null) = record(number, success, reason?.message)
+    fun shopFailure(number: Int, step: Step?, result: CollectionResult) {
+        val reason = when {
+            result.screenLocked -> "화면 잠김"
+            result.state == StoreState.LOGIN -> "로그인 필요"
+            result.state == StoreState.BLOCKED -> "앱에서 확인 필요"
+            result.state == StoreState.DISABLED -> "가게 꺼짐"
+            result.dateMissing -> "결제에 맞는 주문 없음"
+            step is Step.Launch -> "앱을 열지 못함"
+            step is Step.FindRow -> "주문을 하나로 확인하지 못함"
+            step is Step.ReadDetail -> "품목과 결제 합계를 확인하지 못함"
+            step is Step.VerifyOrderList -> "주문 목록을 확인하지 못함"
+            else -> "안전하게 다음 화면을 열지 못함"
+        }
+        record(number, false, reason)
+    }
+    @Synchronized private fun record(number: Int, success: Boolean, reason: String?) {
         val result = when {
             success -> "성공"
             reason == null -> "실패"
-            else -> "실패(${reason.message})"
+            else -> "실패($reason)"
         }
         steps = (steps + "${number}단계 $result").takeLast(20)
     }
@@ -35,6 +51,39 @@ object CollectorCoordinator {
     private val busy = AtomicBoolean(false)
     private val io = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
+
+    /** Local route only. Never start a Cycle, read a connection, or call an RPC here. */
+    fun requestShopTest(context: Context, source: String) {
+        if (!hasShopTest(source)) { Diagnostics.message = "길찾기 시험을 지원하지 않는 가게예요."; return }
+        if (!busy.compareAndSet(false, true)) { Diagnostics.message = "이미 확인하고 있어요."; return }
+        val app = context.applicationContext
+        val name = StoreMatcher.shop(source).label
+        Diagnostics.steps = emptyList()
+        Diagnostics.message = "$name 길찾기를 확인하고 있어요."
+        main.post {
+            var wake: PowerManager.WakeLock? = null
+            fun finish(message: String) {
+                Diagnostics.message = message
+                wake?.let { if (it.isHeld) it.release() }
+                busy.set(false)
+            }
+            try {
+                val service = CollectorService.active
+                if (service == null) { finish("$name 1단계 실패(접근성을 켜 주세요)"); return@post }
+                wake = app.getSystemService(PowerManager::class.java)
+                    .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "BudgetCollector:shopTest")
+                    .apply { acquire(Recipes.maxRunMs(source) + 1000) }
+                service.collectShopTest(source) { result ->
+                    val last = Diagnostics.steps.lastOrNull() ?: "1단계 실패(시험을 시작하지 못함)"
+                    finish(when {
+                        source == "11st" && result.dateMissing -> "11번가 주문 목록까지 열었어요. 최근 6개월 주문이 없어 상세는 확인하지 못했어요."
+                        result.receipt != null && result.state == StoreState.OK -> "$name 길찾기와 품목 합계를 확인했어요. 장부에는 보내지 않았어요."
+                        else -> "$name $last"
+                    })
+                }
+            } catch (_: Exception) { finish("$name 1단계 실패(시험을 시작하지 못함)") }
+        }
+    }
 
     fun request(context: Context, dryRun: Boolean = false) {
         if (!busy.compareAndSet(false, true)) { Diagnostics.message = "이미 확인하고 있어요."; return }
@@ -53,6 +102,8 @@ object CollectorCoordinator {
     /** One cycle owns both the screen and wake lock until flex, shopping, and reporting finish. */
     private class Cycle(context: Context, val store: Store, val connection: ConnectionCode, val dryRun: Boolean) {
         private val api = Api(connection)
+        // Keep successful list misses separate from wake/launch attempts and store-wide backoff.
+        private val misses = context.getSharedPreferences("order_date_misses", Context.MODE_PRIVATE)
         private val finished = AtomicBoolean(false)
         private val wake = context.getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "BudgetCollector:check")
@@ -71,8 +122,8 @@ object CollectorCoordinator {
             Diagnostics.message = if (e is ApiFailure) e.message.orEmpty() else "확인을 마치지 못했어요. 잠시 뒤 다시 확인해 주세요."
         }
         fun start() {
-            // Up to two bounded screen runs plus the existing RPC timeouts.
-            wake.acquire(330000)
+            // One flex run, at most one shop, four RPCs (15s connect + 15s read each), 30s margin.
+            wake.acquire(Recipes.MAX_RUN_MS + Recipes.MAX_ORDER_RUN_MS + 4 * 30000L + 30000L)
             io.execute {
                 try { flexThenShopping() } catch (e: Exception) { failure(e); finish() }
             }
@@ -141,10 +192,17 @@ object CollectorCoordinator {
                 store.remember(pending)
                 pendingCount = pending.size
                 val policy = AttemptPolicy()
+                val missedIds = misses.all.keys
+                if (missedIds.isNotEmpty()) {
+                    val tracked = pending.filter { it.id in missedIds && !policy.expired(it) && store.lastAttempt(it) != null }
+                    val stale = missedIds - tracked.map { it.id }.toSet()
+                    if (stale.isNotEmpty()) misses.edit().apply { stale.forEach { remove(it) } }.apply()
+                }
                 val deviceReady = policy.deviceReady(store.lastScreenLockedAt())
                 val next = if (!deviceReady) null else pending.firstOrNull { payment ->
                     val source = StoreMatcher.storeOf(payment.merchant)
-                    source != null && policy.eligible(payment, store.status(source), store.lastAttempt(payment))
+                    source != null && policy.eligible(payment, store.status(source), store.lastAttempt(payment),
+                        misses.getInt(payment.id, 0))
                 }
                 val service = CollectorService.active
                 if (service == null || next == null) {
@@ -176,10 +234,16 @@ object CollectorCoordinator {
         private fun handleReceipt(payment: Payment, source: String, result: CollectionResult) {
             if (result.screenLocked) {
                 Diagnostics.message = Diagnostics.SCREEN_LOCKED_MESSAGE
+            } else if (result.dateMissing && hasShopTest(source)) {
+                val count = misses.getInt(payment.id, 0) + 1
+                misses.edit().putInt(payment.id, count).apply()
+                val range = if (source == "naverpay") "결제 시각 전후 한 시간 안에" else "같은 날짜에"
+                Diagnostics.message = if (count >= 2) "$range 주문이 두 번 모두 없어 이 결제는 직접 입력해 주세요."
+                    else "$range 주문이 없어 나중에 한 번 더 확인할게요."
             } else if (result.receipt != null && PaymentMatcher.matches(result.receipt, payment)) {
                 if (dryRun) Diagnostics.message = "길찾기와 품목 합계를 확인했어요. 장부에는 보내지 않았어요."
                 else {
-                    val status = api.submit(payment, result.receipt)
+                    val status = api.submit(payment, PaymentMatcher.forLedger(result.receipt, payment))
                     if (!current() || !store.enabled(source)) return
                     when (status) {
                         "added", "duplicate" -> {

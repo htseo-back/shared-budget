@@ -6,7 +6,7 @@
     <queries>
         <package android:name="com.lottemart.lmscp" />
         <package android:name="com.coupang.mobile" />
-        <package android:name="com.naverfin.payapp" />
+        <package android:name="com.navercorp.navershopping" />
         <package android:name="com.elevenst" />
         <package android:name="com.ebay.kr.gmarket" />
         <package android:name="com.ebay.kr.auction" />

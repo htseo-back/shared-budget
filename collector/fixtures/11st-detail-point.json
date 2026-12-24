@@ -1,0 +1,24 @@
+{
+ "package":"com.elevenst",
+ "note":"가상 포인트 전액 결제. 카드 결제로 읽지 않는다.",
+ "root":{"cls":"WebView","text":"나의 11번가","children":[
+  {"cls":"TextView","text":"주문번호"},
+  {"cls":"TextView","text":"8500000000000047"},
+  {"cls":"TextView","text":"배송정보"},
+  {"cls":"TextView","text":"가상주소"},
+  {"cls":"TextView","text":"결제완료"},
+  {"cls":"TextView","text":"별빛 집게"},
+  {"cls":"TextView","text":"7,350원 / 3개"},
+  {"cls":"TextView","text":"결제정보"},
+  {"cls":"TextView","text":"최초 결제금액"},
+  {"cls":"TextView","text":"7,350원"},
+  {"cls":"TextView","text":"상품금액"},
+  {"cls":"TextView","text":"7,350원"},
+  {"cls":"TextView","text":"총 할인금액"},
+  {"cls":"TextView","text":"-0원"},
+  {"cls":"TextView","text":"최종 결제금액"},
+  {"cls":"TextView","text":"7,350원"},
+  {"cls":"TextView","text":"가상 포인트"},
+  {"cls":"TextView","text":"7,350원"}
+ ]}
+}

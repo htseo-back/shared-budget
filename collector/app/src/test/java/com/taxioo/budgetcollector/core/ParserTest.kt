@@ -53,7 +53,7 @@ class ParserTest {
         }
     }
     @Test fun parsersIgnoreDuplicateParentDescriptions() {
-        for (source in listOf("lottemart", "naverpay", "baemin", "coupangeats")) {
+        for (source in listOf("lottemart", "naverpay", "baemin", "coupangeats", "coupang", "gmarket")) {
             val root = Fixtures.load("$source-detail")
             val duplicate = ScreenNode(desc = root.texts().joinToString(" "), children = listOf(root))
             assertTrue("aggregate labels do not duplicate items", Recipes.parser(source)!!.parse(duplicate)?.lines == Fixtures.receipt(source).lines)

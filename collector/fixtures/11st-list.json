@@ -1,0 +1,34 @@
+{
+ "package": "com.elevenst",
+ "note": "가상 목록. 첫 주문에 두 품목, 같은 날 주문이 두 건이다.",
+ "root": {"cls":"FrameLayout","b":[0,0,840,1640],"children":[
+  {"cls":"WebView","text":"나의 11번가","scrollable":true,"b":[0,40,840,1480],"children":[
+   {"cls":"View","desc":"배송상품","clickable":true,"b":[10,60,360,140]},
+   {"cls":"Button","text":"최근 6개월","clickable":true,"b":[470,60,810,140]},
+   {"cls":"View","b":[10,150,820,690],"children":[
+    {"cls":"TextView","text":"2032/03/16"},
+    {"cls":"Button","text":"주문내역삭제","clickable":true,"b":[550,180,800,255]},
+    {"cls":"View","desc":"주문상세 or 상품상세로 이동","clickable":true,"b":[20,255,500,390]},
+    {"cls":"TextView","text":"4,910원 / 2개"},
+    {"cls":"Button","text":"메뉴더보기","clickable":true,"b":[580,285,790,360]},
+    {"cls":"View","desc":"주문상세 or 상품상세로 이동","clickable":true,"b":[20,410,500,540]},
+    {"cls":"TextView","text":"1,630원 / 1개"},
+    {"cls":"Button","text":"장바구니 담기","clickable":true,"b":[530,440,800,520]},
+    {"cls":"Button","text":"판매자문의","clickable":true,"b":[20,570,240,635]},
+    {"cls":"Button","text":"배송조회","clickable":true,"b":[280,570,490,635]}
+   ]},
+   {"cls":"View","b":[10,700,820,915],"children":[
+    {"cls":"TextView","text":"2032/03/16"},
+    {"cls":"View","desc":"주문상세 or 상품상세로 이동","clickable":true,"b":[20,750,500,880]},
+    {"cls":"TextView","text":"7,350원 / 3개"}
+   ]},
+   {"cls":"View","b":[10,940,820,1170],"children":[
+    {"cls":"TextView","text":"2032/03/13"},
+    {"cls":"View","desc":"주문상세 or 상품상세로 이동","clickable":true,"b":[20,985,500,1120]},
+    {"cls":"TextView","text":"2,270원 / 1개"}
+   ]},
+   {"cls":"TextView","text":"2032년 02월","clickable":true,"b":[20,1250,740,1320]},
+   {"cls":"TextView","text":"2031년","clickable":true,"b":[20,1370,740,1440]}
+  ]}
+ ]}
+}
