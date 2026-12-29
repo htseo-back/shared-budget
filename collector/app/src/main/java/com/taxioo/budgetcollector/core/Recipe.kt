@@ -58,6 +58,8 @@ object Recipes {
     const val ORDER_LIST = "주문내역"
     const val COUPANG_MANAGE = "배송 · 주문 관리"
     const val COUPANG_OPEN_DETAIL = "주문 상세보기"
+    /** Several products in one delivery are folded; this button unfolds them in place. */
+    val COUPANG_UNFOLD = Regex("[1-9]\\d*개 상품 모두 보기")
     const val ORDER_DETAIL = "주문상세"
     const val COUPANG_END = "주문 내역 삭제"
     const val GMARKET_END = "배송정보"
@@ -87,7 +89,7 @@ object Recipes {
         "baemin" -> listOf(Step.Launch(StoreMatcher.shop(source).packageName), Step.TapLabel(BAEMIN_TAB),
             Step.WaitFor(BAEMIN_LIST), Step.FindRow(maxScrolls = 3), Step.WaitFor(BAEMIN_DETAIL), Step.ReadDetail(BAEMIN_END))
         "coupangeats" -> listOf(Step.Launch(StoreMatcher.shop(source).packageName), Step.TapLabel(COUPANGEATS_TAB),
-            Step.WaitFor(COUPANGEATS_LIST), Step.FindRow(maxScrolls = 3), Step.WaitFor(COUPANGEATS_DETAIL), Step.ReadDetail(COUPANGEATS_END))
+            Step.WaitFor(COUPANGEATS_LIST), Step.FindRow(maxScrolls = 6), Step.WaitFor(COUPANGEATS_DETAIL), Step.ReadDetail(COUPANGEATS_END))
         "coupang" -> listOf(Step.Launch(StoreMatcher.shop(source).packageName), Step.TapLabel(COUPANG_TAB),
             Step.TapLabel(ORDER_LIST), Step.VerifyOrderList, Step.FindRow(maxScrolls = ORDER_SCROLLS), Step.OpenCoupangDetail,
             Step.WaitFor(ORDER_DETAIL), Step.ReadDetail(COUPANG_END))

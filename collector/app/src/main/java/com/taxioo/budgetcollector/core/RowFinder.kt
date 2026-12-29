@@ -10,21 +10,36 @@ class RowMatch(val row: ScreenNode, val target: ScreenNode, val purchasedAt: Off
 /** In-memory evidence across scrolling, retries and the final re-read. Never retain bounds or log labels. */
 internal class CandidateGuard {
     enum class State { NEED_MORE, READY, CHANGED }
-    private var seen: List<List<String>>? = null
+    private val seen = mutableListOf<List<String>>()
     private var complete = false
-    val started get() = seen != null
+    private var unfolding = -1
+    var first = 0; private set
+    val total get() = seen.size
+    val started get() = seen.isNotEmpty()
+
+    fun wanted(attemptCount: Int) = if (started) attemptCount.coerceAtLeast(0) % total else -1
+    fun indexInWindow(attemptCount: Int) = wanted(attemptCount) - first
+
+    /** Only the card we just unfolded may change on its next appearance. */
+    fun unfolded(index: Int = 0) { if (index in seen.indices) unfolding = index }
 
     fun check(rows: List<List<ScreenNode>>, startKnown: Boolean, endKnown: Boolean): State {
+        if (rows.isEmpty() || !started && !startKnown) return State.CHANGED
         val keys = rows.map { row -> row.flatMap { listOf(it.viewId.orEmpty(), it.cls, it.label) } }
-        val old = seen
-        if (keys.isEmpty() || old == null && !startKnown ||
-            old != null && (keys.take(old.size) != old || complete && old != keys)) return State.CHANGED
-        seen = keys
-        if (complete || endKnown) {
-            complete = true
-            return State.READY
+        // A virtualised list may drop earlier cards. Only a unique overlap proves the window's position.
+        first = if (!started) 0 else seen.indices.singleOrNull { k ->
+            val end = k + keys.size
+            if (startKnown && k != 0) return@singleOrNull false
+            if (complete && (end > total || endKnown && end != total)) return@singleOrNull false
+            (k until minOf(end, total)).all { i -> i == unfolding || seen[i] == keys[i - k] }
+        } ?: return State.CHANGED
+        if (unfolding in first until first + keys.size) {
+            seen[unfolding] = keys[unfolding - first]
+            unfolding = -1
         }
-        return State.NEED_MORE
+        seen.addAll(keys.drop(total - first))
+        if (endKnown) complete = true
+        return if (complete) State.READY else State.NEED_MORE
     }
 }
 
@@ -43,11 +58,14 @@ internal class DatedOrders(private val root: ScreenNode, private val source: Str
             atStart || cards.any { it.day?.isAfter(day) == true },
             atEnd || cards.any { it.day?.isBefore(day) == true })
     }
+    private fun manage(node: ScreenNode) = node.cls.endsWith("Button") && node.label == Recipes.COUPANG_MANAGE
+    private fun unfold(node: ScreenNode) = node.cls.endsWith("Button") && Recipes.COUPANG_UNFOLD.matches(node.label)
+
     /** The last loaded card also holds the page's footer, which changes when older orders are appended. */
     private fun ownNodes(card: Card): List<ScreenNode> {
         val end = card.nodes.indexOfLast {
             when (source) {
-                "coupang" -> it.cls.endsWith("Button") && it.label == Recipes.COUPANG_MANAGE
+                "coupang" -> manage(it) || unfold(it)
                 "11st" -> it.detailLink(Recipes.ELEVEN_DETAIL)
                 else -> it.clickable && it.label == Recipes.ORDER_DETAIL
             }
@@ -105,26 +123,52 @@ internal class DatedOrders(private val root: ScreenNode, private val source: Str
     }
 
     /** A null payment is the explicit, local-only navigation test. Newest first, including ties. */
-    fun select(payment: Payment?, attemptCount: Int = 0): RowMatch? {
+    fun select(payment: Payment?, attemptCount: Int = 0, guard: CandidateGuard? = null): RowMatch? {
         if (empty || payment != null && payment.amount <= 0) return null
         if (source == "naverpay") return naverOrder(payment)
-        val card = if (payment == null) cards.first() else {
-            val day = payment.paidAt.atZoneSameInstant(SEOUL).toLocalDate()
-            val sameDay = cards.filter { it.day == day }
-            if (isDateOnlyShop(source) && sameDay.isNotEmpty()) {
-                // The list's product prices do not prove the card amount. Only the detail can do that.
-                sameDay[attemptCount.coerceAtLeast(0) % sameDay.size]
-            } else if (sameDay.size > 1 && source == "11st") {
-                sameDay.filter { (netAmount(it) ?: return null) == payment.amount.toLong() }.singleOrNull()
-            } else sameDay.singleOrNull()
-        } ?: return null
+        val card = card(payment, attemptCount, guard) ?: return null
         val target = when (source) {
-            "coupang" -> card.nodes.firstOrNull { it.cls.endsWith("Button") && it.label == Recipes.COUPANG_MANAGE }
+            "coupang" -> card.nodes.firstOrNull(::manage)
             "11st" -> card.nodes.firstOrNull { it.detailLink(Recipes.ELEVEN_DETAIL) }
             else -> card.nodes.singleOrNull { it.clickable && it.label == Recipes.ORDER_DETAIL }
         } ?: return null
         val day = card.day ?: return null
         return match(card, target, day.atStartOfDay(SEOUL).toOffsetDateTime())
+    }
+
+    /** The same order as [select], while all of its products are still folded behind one button. */
+    fun folded(payment: Payment?, attemptCount: Int = 0, guard: CandidateGuard? = null): RowMatch? {
+        if (source != "coupang" || empty || payment != null && payment.amount <= 0) return null
+        val card = card(payment, attemptCount, guard) ?: return null
+        if (card.nodes.any(::manage)) return null
+        val target = card.nodes.firstOrNull(::unfold) ?: return null
+        return match(card, target, (card.day ?: return null).atStartOfDay(SEOUL).toOffsetDateTime())
+    }
+
+    /** Scroll backward (-1), forward (1), or stay on the current order window (0). */
+    fun turn(payment: Payment?, attemptCount: Int, guard: CandidateGuard): Int {
+        if (payment == null || !isDateOnlyShop(source) || !guard.started) return 0
+        val day = payment.paidAt.atZoneSameInstant(SEOUL).toLocalDate()
+        val index = guard.indexInWindow(attemptCount)
+        return when {
+            index < 0 -> -1
+            index >= cards.count { it.day == day } -> 1
+            else -> 0
+        }
+    }
+
+    private fun card(payment: Payment?, attemptCount: Int, guard: CandidateGuard?): Card? {
+        return if (payment == null) cards.first() else {
+            val day = payment.paidAt.atZoneSameInstant(SEOUL).toLocalDate()
+            val sameDay = cards.filter { it.day == day }
+            if (isDateOnlyShop(source) && sameDay.isNotEmpty()) {
+                // The list's product prices do not prove the card amount. Only the detail can do that.
+                val index = guard?.indexInWindow(attemptCount) ?: (attemptCount.coerceAtLeast(0) % sameDay.size)
+                sameDay.getOrNull(index)
+            } else if (sameDay.size > 1 && source == "11st") {
+                sameDay.filter { (netAmount(it) ?: return null) == payment.amount.toLong() }.singleOrNull()
+            } else sameDay.singleOrNull()
+        }
     }
 
     private fun match(card: Card, target: ScreenNode, at: OffsetDateTime): RowMatch? {
@@ -146,6 +190,8 @@ object RowFinder {
     private val baeminDate = Regex("^(\\d{1,2})\\.\\s*(\\d{1,2})\\s*\\([^)]*\\)(함께주문)?$")
     private val eatsDate = Regex("^(\\d{4})-(\\d{2})-(\\d{2})\\s+(오전|오후)\\s+(\\d{1,2}):(\\d{2})$")
     private val amount = Regex("^([\\d,]+)원$")
+    /** With several menus the card says "외 2개 18,000원" in one text, starting with a no-break space. */
+    private val eatsAmount = Regex("^(?:외 [1-9]\\d*개[\\s\\u00a0]+)?([\\d,]+)원$")
     private val coupangDate = Regex("(\\d{4})\\.\\s*(\\d{1,2})\\.\\s*(\\d{1,2})")
     private val gmarketDate = Regex("(\\d{4})\\.(\\d{2})\\.(\\d{2})")
     internal fun orderDay(text: String, source: String): LocalDate? {
@@ -306,13 +352,19 @@ object RowFinder {
         }
     } catch (_: Exception) { null }
 
+    /** The order list to move down. Coupang Eats also has a sideways strip of suggestions inside that list. */
+    fun deliveryList(root: ScreenNode, source: String): ScreenNode? {
+        val areas = root.nodes().filter { it.scrollable && !it.checkable && !it.editable && it.visible }
+        return areas.singleOrNull { source == "coupangeats" && it.viewId?.endsWith("/common_main_list") == true } ?: areas.lastOrNull()
+    }
+
     private fun coupangEats(root: ScreenNode, payment: Payment): RowMatch? {
         if (payment.amount <= 0) return null
         fun details(node: ScreenNode): Pair<OffsetDateTime, Int>? {
             val texts = node.parserTexts()
             val stamp = texts.mapNotNull(::eatsTime).singleOrNull() ?: return null
-            val price = texts.filter { amount.matches(it) }.singleOrNull()
-                ?.removeSuffix("원")?.replace(",", "")?.toIntOrNull() ?: return null
+            val price = texts.mapNotNull { eatsAmount.matchEntire(it.trim()) }.singleOrNull()
+                ?.groupValues?.get(1)?.replace(",", "")?.toIntOrNull() ?: return null
             return stamp to price
         }
         val nodes = root.nodes()

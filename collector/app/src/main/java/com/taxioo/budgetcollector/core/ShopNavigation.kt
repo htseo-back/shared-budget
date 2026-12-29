@@ -207,9 +207,16 @@ object ShopNavigation {
         }
     }
 
-    // The floating native bar also covers the gaps between its individual buttons.
     fun rowVisible(root: ScreenNode, source: String, target: ScreenNode): Boolean {
         if (!SafeTap.onScreen(target, root)) return false
+        if (source == "coupang") {
+            val y = target.bounds?.y ?: return true
+            return root.nodes().none { bar ->
+                bar.idIs("search-order-ipt") && SafeTap.onScreen(bar, root) &&
+                    bar.bounds?.let { y in it.top until it.bottom } == true
+            }
+        }
+        // The floating native bar also covers the gaps between its individual buttons.
         if (source != "naverpay") return true
         val y = target.bounds?.y ?: return false
         return nativeNodes(root).none { tab ->

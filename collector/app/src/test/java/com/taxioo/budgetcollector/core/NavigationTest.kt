@@ -174,6 +174,16 @@ class NavigationTest {
         assertNull(RowFinder.find(root, "coupangeats", payment.copy(paidAt = match.purchasedAt.minusMinutes(10).minusSeconds(1))))
         assertNull("two qualifying orders are ambiguous", RowFinder.find(Fixtures.text(root, "2026-01-03", "2026-01-10"), "coupangeats", payment))
     }
+    @Test fun coupangEatsReadsTheTotalAfterTheNumberOfOtherMenus() {
+        val root = Fixtures.load("coupangeats-list")
+        val payment = Payment("test", 21860, "쿠팡이츠", OffsetDateTime.parse("2026-01-10T19:19:40+09:00"))
+        fun with(text: String) = RowFinder.find(Fixtures.text(root, " 22,300원", text), "coupangeats", payment)
+        assertNotNull(with("\u00a0외 2개 22,300원"))
+        assertNotNull(with("\u00a0외 12개\u00a022,300원"))
+        assertNull("a refunded order shows 0", with("\u00a0외 2개 0원"))
+        assertNull(with("\u00a0외 2개 21,859원"))
+        assertNull(with("\u00a0외 2개"))
+    }
     @Test fun coupangEatsTimeConvertsNoonMidnightAndRejectsMalformedDates() {
         val payment = Payment("test", 1, "쿠팡이츠", OffsetDateTime.parse("2026-01-10T19:19+09:00"))
         for ((text, expected) in listOf("2026-01-10 오후 12:55" to "2026-01-10T12:55+09:00",
@@ -213,7 +223,7 @@ class NavigationTest {
         assertEquals(listOf(Step.Launch("com.sampleapp"), Step.TapLabel("하단탭바 주문내역탭"),
             Step.WaitFor("주문상세"), Step.FindRow(maxScrolls = 3), Step.WaitFor("주문일시"), Step.ReadDetail("결제방법")), baemin)
         assertEquals(listOf(Step.Launch("com.coupang.mobile.eats"), Step.TapLabel("주문내역"),
-            Step.WaitFor("과거 주문 내역"), Step.FindRow(maxScrolls = 3), Step.WaitFor("총 결제금액"), Step.ReadDetail("총 결제금액")), eats)
+            Step.WaitFor("과거 주문 내역"), Step.FindRow(maxScrolls = 6), Step.WaitFor("총 결제금액"), Step.ReadDetail("총 결제금액")), eats)
         assertTrue(Recipes.parser("baemin") is BaeminParser)
         assertTrue(Recipes.parser("coupangeats") is CoupangEatsParser)
         assertTrue("all waits bounded", (lotte + naver + baemin + eats).filterIsInstance<Step.WaitFor>().all { it.timeoutMs in 1..15000 })
@@ -221,5 +231,13 @@ class NavigationTest {
         assertNull(Recipes.parser("auction"))
         try { Step.WaitFor("test", 15001); fail("unbounded wait") } catch (_: IllegalArgumentException) { }
         assertTrue(Recipes.MAX_RUN_MS == 90000L && Recipes.MIN_TAP_DELAY_MS == 800L && Recipes.MAX_TAP_DELAY_MS == 2000L)
+    }
+
+    @Test fun eatsMovesTheOrderListNotTheSidewaysSuggestions() {
+        val root = Fixtures.load("coupangeats-list")
+        // The suggestions come later in the tree, so "the last scrollable area" would be the wrong one.
+        assertNull(root.nodes().last { it.scrollable }.viewId)
+        assertTrue(RowFinder.deliveryList(root, "coupangeats")!!.viewId!!.endsWith("/common_main_list"))
+        assertTrue(RowFinder.deliveryList(root, "baemin") === root.nodes().last { it.scrollable })
     }
 }

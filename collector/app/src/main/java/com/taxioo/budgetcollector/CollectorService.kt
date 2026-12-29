@@ -455,7 +455,26 @@ class CollectorService : AccessibilityService() {
                 }
                 CandidateGuard.State.READY -> Unit
             }
-            val match = orders.select(payment, previousAttempts) ?: return finish(CollectionResult())
+            val turn = orders.turn(payment, previousAttempts, candidates)
+            if (turn != 0) {
+                if (scrolls < step.maxScrolls && scroll(shot, backward = turn < 0)) { scrolls++; later(afterTap()) }
+                else waiting(root, Recipes.ORDER_LIST)
+                return
+            }
+            val folded = orders.folded(payment, previousAttempts, candidates)
+            if (folded != null) {
+                if (ShopNavigation.rowVisible(root, source, folded.target)) {
+                    if (unfolds < 3 && tap(shot, folded.target, folded.row, match = folded, touch = true)) {
+                        unfolds++
+                        candidates.unfolded(candidates.wanted(previousAttempts))
+                        requestedRow = false
+                        later(Recipes.WEB_SETTLE_MS)
+                    } else waiting(root, Recipes.ORDER_LIST)
+                } else if (scrolls < step.maxScrolls && scrollToRow(shot, folded)) { scrolls++; later(afterTap()) }
+                else waiting(root, Recipes.ORDER_LIST)
+                return
+            }
+            val match = orders.select(payment, previousAttempts, candidates) ?: return finish(CollectionResult())
             if (selectedAt != null && selectedAt != match.purchasedAt) return finish(CollectionResult())
             selectedAt = match.purchasedAt
             if (ShopNavigation.rowVisible(root, source, match.target)) {
@@ -465,6 +484,7 @@ class CollectorService : AccessibilityService() {
             else waiting(root, Recipes.ORDER_LIST)
         }
         private var requestedRow = false
+        private var unfolds = 0
         private fun scrollToRow(shot: ScreenSnapshot, match: RowMatch?): Boolean {
             if (match == null || !isDateOnlyShop(source) && !isMart(source)) return scroll(shot)
             // Proving the end of a date can leave its first order above the visible area.
@@ -507,7 +527,8 @@ class CollectorService : AccessibilityService() {
                             !ShopNavigation.rowVisible(fresh.root, source, node)) return@use false
                         val orders = RowFinder.orders(fresh.root, source) ?: return@use false
                         if (checkDay(fresh, orders) != CandidateGuard.State.READY) return@use false
-                        orders.select(payment, previousAttempts)
+                        orders.folded(payment, previousAttempts, candidates)
+                            ?: orders.select(payment, previousAttempts, candidates)
                     } else if (isMart(source)) {
                         if (MartNavigation.month(activePage, source, currentMonth) != YearMonth.from(match.purchasedAt))
                             return@use false
@@ -534,6 +555,7 @@ class CollectorService : AccessibilityService() {
             val area = if (isMart(source) && steps[index] is Step.ReadDetail)
                 MartNavigation.detail(root, source) ?: return false else root
             val node = if (orderRoute) ShopNavigation.scrollContainer(root, source, steps[index])
+                else if (!isMart(source) && steps[index] is Step.FindRow) RowFinder.deliveryList(root, source)
                 else area.nodes().lastOrNull { it.scrollable && !it.checkable && !it.editable && it.visible &&
                     (source != "emart" || it === root || it === MartNavigation.list(root, source)) }
             val native = node?.let { shot.native(it) } ?: return false

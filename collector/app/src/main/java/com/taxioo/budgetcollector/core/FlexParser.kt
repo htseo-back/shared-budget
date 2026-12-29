@@ -57,6 +57,7 @@ object FlexParser {
     private val rangePattern = Regex("^(오전|오후)\\s*(\\d{1,2}):(\\d{2})\\s*-\\s*(?:(오전|오후)\\s*)?(\\d{1,2}):(\\d{2})$")
     private val elapsedPattern = Regex("^(?:(\\d{1,2})시간)?\\s*(?:(\\d{1,3})분)?$")
     private val workPattern = Regex("^.+·\\s*(근무|재택근무)$")
+    private val workMarker = Regex("""오전|오후|:|시간|\d\s*분|근무""")
     private val weekdays = setOf("월", "화", "수", "목", "금", "토", "일")
 
     /** null means an incomplete/unrecognised own section, not an empty day. */
@@ -129,11 +130,16 @@ object FlexParser {
         return rows(root).mapNotNull { row ->
             val date = period.date(dateNumber(row)!!) ?: return@mapNotNull null
             if (date > today) return@mapNotNull null
-            val texts = row.parserTexts()
+            val labels = row.parserTexts()
+            val holiday = labels.size >= 4 && labels[2] == "·" && labels[3].any(Char::isLetter) &&
+                !workMarker.containsMatchIn(labels[3])
+            val texts = if (holiday) labels.take(2) + labels.drop(4) else labels
             val summaries = texts.withIndex().filter { workPattern.matches(it.value) }
             if (summaries.isNotEmpty()) {
                 if (summaries.size != 1) return@mapNotNull null
                 val summary = summaries.single()
+                if (holiday && texts.drop(2).any { it != summary.value && it != "재택근무" && it != "근무" &&
+                    elapsed(it) == null && range(it, date) == null }) return@mapNotNull null
                 val range = texts.getOrNull(summary.index - 1)?.let { range(it, date) } ?: return@mapNotNull null
                 val kind = if (workPattern.matchEntire(summary.value)!!.groupValues[1] == "재택근무") WorkKind.REMOTE else WorkKind.OFFICE
                 WorkDay(date, kind, range.first, range.second)

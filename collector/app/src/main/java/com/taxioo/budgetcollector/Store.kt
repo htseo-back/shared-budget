@@ -7,6 +7,10 @@ import java.time.Instant
 import java.time.LocalDate
 import org.json.JSONObject
 
+internal fun resetPaymentAttempts(rows: JSONObject) {
+    for (id in rows.keys()) rows.optJSONObject(id)?.put("count", 0)?.remove("last")
+}
+
 /** Private preferences contain credentials and attempt metadata, never captured screen text. */
 class Store(context: Context, private val clock: Clock = Clock.systemUTC()) {
     private val prefs = context.getSharedPreferences("collector", Context.MODE_PRIVATE)
@@ -61,7 +65,20 @@ class Store(context: Context, private val clock: Clock = Clock.systemUTC()) {
         if (state == StoreState.OK) edit.putString("$id.ok", clock.instant().toString())
         edit.apply()
     }
+    /** A local test that read a whole order proves the shop works again (e.g. after signing in), so its rest can end. */
+    fun endRest(id: String): Boolean {
+        if (instant("$id.pause")?.isAfter(clock.instant()) != true) return false
+        prefs.edit().putString("$id.state", StoreState.OK).putString("$id.note", "").remove("$id.pause").apply()
+        return true
+    }
     private fun payments(): JSONObject = try { JSONObject(prefs.getString("payments", "{}")!!) } catch (_: Exception) { JSONObject() }
+    fun startOverAfterUpdate(version: Int) {
+        if (prefs.getInt("attempts_version", 0) == version) return
+        val rows = payments()
+        resetPaymentAttempts(rows)
+        dateMisses.edit().clear().apply()
+        prefs.edit().putString("payments", rows.toString()).putInt("attempts_version", version).apply()
+    }
     fun attemptCount(payment: Payment) = payments().optJSONObject(payment.id)?.optInt("count") ?: 0
     fun attempts(): Map<String, PaymentAttempt> {
         val rows = payments()

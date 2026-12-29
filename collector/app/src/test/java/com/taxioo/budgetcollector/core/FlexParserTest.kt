@@ -171,6 +171,38 @@ class FlexParserTest {
         ScreenNode(text = "12. 27 - 1. 26"), ScreenNode(text = "주기"),
         ScreenNode(scrollable = true, bounds = Bounds(0, 100, 1000, 1100), children = rows.toList())))
 
+    private fun holiday(vararg fields: String): ScreenNode {
+        val labels = listOf("12", "화") + fields
+        return ScreenNode("View", desc = labels.joinToString(" "), children =
+            labels.map { ScreenNode("TextView", it, bounds = Bounds(20, 220, 80, 260)) } +
+                ScreenNode("Button", clickable = true))
+    }
+
+    @Test fun holidayNameLeavesOnlyTheWorkFieldsAndAnEmptyHolidayCompletesToday() {
+        val buffer = FlexWorkBuffer(today, emptyList())
+        assertTrue(buffer.append(page(holiday("·", "구름별 기념일")), readAt))
+        assertEquals(WorkDay(today, WorkKind.NONE), buffer.result()?.single())
+        fun parse(vararg fields: String) = FlexParser.days(holiday("·", "구름별 기념일", *fields), period, readAt).single()
+        val hours = "오전 8:15 - 오후 5:15"
+        val office = WorkDay(today, WorkKind.OFFICE, time("2027-01-12T08:15+09:00"), time("2027-01-12T17:15+09:00"))
+        assertEquals(office, parse(hours, "9시간 · 근무"))
+        assertEquals(office.copy(kind = WorkKind.REMOTE),
+            parse("8시간", hours, "9시간 · 재택근무", "오후 12:15 - 1:15", "재택근무"))
+        assertEquals(WorkDay(today, WorkKind.IN_PROGRESS, time("2027-01-12T12:35+09:00")), parse("1시간 25분"))
+    }
+
+    @Test fun missingOrWorkLikeHolidayNamesAndUnknownDetailsAreNotEmptyDays() {
+        fun parse(vararg fields: String) = FlexParser.days(holiday(*fields), period, readAt)
+        val hours = "오전 8:15 - 오후 5:15"
+        assertTrue(parse("·").isEmpty())
+        assertTrue(parse("-", "구름별 기념일").isEmpty())
+        for (field in listOf(hours, "오전 8:15 -", "4시간 5분", "55분", "9시간 · 근무", "8시간 · 재택근무"))
+            assertTrue(parse("·", field).isEmpty())
+        assertEquals(WorkKind.OFFICE, parse("·", hours, "9시간 · 근무").single().kind)
+        assertTrue(parse("·", "구름별 기념일", "미확인").isEmpty())
+        assertTrue(parse("·", "구름별 기념일", hours, "9시간 · 근무", "미확인").isEmpty())
+    }
+
     @Test fun scrollingDeduplicatesDaysKeepsCompleteRowsAndOnlyAttachesTodaysLeaves() {
         val leaves = listOf(WorkLeave.AllDay)
         val buffer = FlexWorkBuffer(today, leaves)

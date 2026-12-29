@@ -1,11 +1,13 @@
 package com.taxioo.budgetcollector.core
 
+import com.taxioo.budgetcollector.resetPaymentAttempts
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.util.UUID
+import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -14,6 +16,22 @@ class AttemptUpdateTest {
     private val policy = AttemptPolicy(Clock.fixed(now, ZoneOffset.UTC))
     private val status = StoreStatus(true, StoreState.OK)
     private val payment = Payment("first", 3440, "쿠팡", OffsetDateTime.ofInstant(now.minusSeconds(86400), SEOUL))
+
+    @Test fun updateResetsEveryPaymentAndPreservesPaidTimes() {
+        val rows = JSONObject()
+        val paid = "2027-05-07T01:23:00Z"
+        rows.put("stopped", JSONObject().put("paid", paid).put("count", AttemptPolicy.MAX_ATTEMPTS)
+            .put("last", "2027-05-09T01:23:00Z"))
+        rows.put("recent", JSONObject().put("paid", paid).put("count", 2).put("last", "2027-05-08T03:45:00Z"))
+        rows.put("new", JSONObject().put("paid", paid).put("count", 0))
+        resetPaymentAttempts(rows)
+        for (id in listOf("stopped", "recent", "new")) {
+            val row = rows.getJSONObject(id)
+            assertEquals(paid, row.getString("paid"))
+            assertEquals(0, row.getInt("count"))
+            assertFalse(row.has("last"))
+        }
+    }
 
     @Test fun eligiblePaymentsAreSortedByFewestAttemptsThenLatestInstant() {
         val older = payment.copy(id = "older", paidAt = payment.paidAt.minusDays(25))
@@ -118,5 +136,35 @@ class AttemptUpdateTest {
         assertEquals(CandidateGuard.State.NEED_MORE, list().checkDay(p, pair, atStart = false, atEnd = false))
         assertEquals(CandidateGuard.State.NEED_MORE, list(same).checkDay(p, pair, atStart = false, atEnd = false))
         assertEquals(CandidateGuard.State.READY, list(same, older).checkDay(p, pair, atStart = false, atEnd = false))
+    }
+
+    @Test fun foldedProductsAreUnfoldedBeforeTheOrderIsOpened() {
+        val list = Fixtures.load("coupang-list")
+        val p = payment.copy(paidAt = OffsetDateTime.parse("2027-01-06T15:30+09:00"))
+        var last: ScreenNode? = null
+        Fixtures.map(list) { node -> if (node.label == Recipes.COUPANG_MANAGE) last = node; node }
+        val count = list.nodes().count { it.label == Recipes.COUPANG_MANAGE }
+        var seen = 0
+        val folded = Fixtures.map(list) { node ->
+            if (node.label != last!!.label || ++seen < count) node
+            else ScreenNode(node.cls, text = "5개 상품 모두 보기", clickable = true, bounds = node.bounds)
+        }
+        val before = RowFinder.orders(folded, "coupang")!!
+        val after = RowFinder.orders(list, "coupang")!!
+        assertNull(before.select(p))
+        assertEquals("5개 상품 모두 보기", before.folded(p)!!.target.label)
+        assertNull(after.folded(p))
+        assertEquals(Recipes.COUPANG_MANAGE, after.select(p)!!.target.label)
+        // A day whose order shows its own button, and other shops, never use this step.
+        assertNull(before.folded(p.copy(paidAt = OffsetDateTime.parse("2027-01-09T15:30+09:00"))))
+        assertNull(RowFinder.orders(Fixtures.load("gmarket-list"), "gmarket")!!.folded(null))
+
+        val guard = CandidateGuard()
+        assertEquals(CandidateGuard.State.READY, before.checkDay(p, guard, atStart = false, atEnd = true))
+        guard.unfolded()
+        assertEquals(CandidateGuard.State.READY, after.checkDay(p, guard, atStart = false, atEnd = true))
+        assertEquals(CandidateGuard.State.CHANGED, before.checkDay(p, guard, atStart = false, atEnd = true))
+        for (label in listOf("0개 상품 모두 보기", "상품 모두 보기", "전체 상품 장바구니 담기"))
+            assertFalse(Recipes.COUPANG_UNFOLD.matches(label))
     }
 }

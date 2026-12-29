@@ -84,7 +84,8 @@ object CollectorCoordinator {
                     result.photos.forEach(ProductPhoto::clear)
                     finish(when {
                         source == "11st" && result.dateMissing -> "11번가 주문 목록까지 열었어요. 최근 6개월 주문이 없어 상세는 확인하지 못했어요."
-                        result.receipt != null && result.state == StoreState.OK -> "$name ${testSuccess(result)}"
+                        result.receipt != null && result.state == StoreState.OK ->
+                            "$name ${testSuccess(result)}" + if (Store(app).endRest(source)) " 쉬던 수집도 다시 시작해요." else ""
                         else -> "$name $last"
                     })
                 }
@@ -191,6 +192,7 @@ object CollectorCoordinator {
         private fun shopping() {
             if (!current()) { finish(); return }
             try {
+                store.startOverAfterUpdate(BuildConfig.VERSION_CODE)
                 if (!flexTried) Diagnostics.message = "장부에서 기다리는 결제를 확인하고 있어요."
                 pending = api.pendingPayments()
                 if (!current()) { finish(); return }
